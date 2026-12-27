@@ -123,9 +123,15 @@ class InferenceService:
 
             # Optional fast cloud pass via Gemini Vision API (~2-4s)
             gemini_result = None
-            if use_gemini and self.gemini_analyzer.is_available():
-                set_progress(key, 'caption', 'Analyzing image with Gemini Vision AI...', 30)
-                gemini_result = self.gemini_analyzer.analyze(image)
+            gemini_warning = None
+            if use_gemini:
+                if self.gemini_analyzer.is_available():
+                    set_progress(key, 'caption', 'Analyzing image with Gemini Vision AI...', 30)
+                    gemini_result = self.gemini_analyzer.analyze(image)
+                    if not gemini_result and self.gemini_analyzer.last_error:
+                        gemini_warning = self.gemini_analyzer.last_error
+                else:
+                    gemini_warning = 'GEMINI_API_KEY is not set in Environment Variables.'
 
             engine_parts = []
             ocr_available = False
@@ -134,13 +140,14 @@ class InferenceService:
 
             if gemini_result:
                 # High-accuracy cloud caption + OCR + theme + scene
+                used_model = self.gemini_analyzer.last_model_used or self.gemini_analyzer.model
                 caption = clean_caption_text(gemini_result.get('caption', ''))
                 caption_conf = float(gemini_result.get('confidence', 0.92))
                 caption_conf = max(0.5, min(0.98, caption_conf))
                 ocr_text = (gemini_result.get('ocr_text') or '').strip()
                 ocr_conf = 0.92 if ocr_text else 0.0
                 ocr_available = True
-                engine_parts.append(f"Gemini Vision ({self.gemini_analyzer.model})")
+                engine_parts.append(f"Gemini Vision ({used_model})")
 
                 # Run fast local YOLOv8n only for bounding boxes (skip slow DETR in cloud mode)
                 set_progress(key, 'objects', 'Detecting object bounding boxes...', 60)
@@ -152,6 +159,38 @@ class InferenceService:
                     except Exception as exc:
                         logger.warning("Local YOLO detection error: %s", exc)
                         detections = []
+
+                # If local YOLO isn't available (e.g., Render free tier), use Gemini's detected objects + boxes
+                if not detections and isinstance(gemini_result.get('objects'), list):
+                    img_w, img_h = image.size
+                    for item in gemini_result['objects'][:15]:
+                        if not isinstance(item, dict) or not item.get('label'):
+                            continue
+                        label = str(item['label']).strip().lower()[:100]
+                        try:
+                            conf = max(0.3, min(0.99, float(item.get('confidence', 0.85))))
+                        except (ValueError, TypeError):
+                            conf = 0.85
+                        box = item.get('box_2d')
+                        if isinstance(box, list) and len(box) == 4:
+                            try:
+                                ymin, xmin, ymax, xmax = [float(v) for v in box]
+                                x1 = max(0.0, min(float(img_w), xmin / 1000.0 * img_w))
+                                y1 = max(0.0, min(float(img_h), ymin / 1000.0 * img_h))
+                                x2 = max(0.0, min(float(img_w), xmax / 1000.0 * img_w))
+                                y2 = max(0.0, min(float(img_h), ymax / 1000.0 * img_h))
+                                if x2 - x1 < 4 or y2 - y1 < 4:
+                                    x1, y1, x2, y2 = 0.0, 0.0, float(img_w), float(img_h)
+                            except (ValueError, TypeError):
+                                x1, y1, x2, y2 = 0.0, 0.0, float(img_w), float(img_h)
+                        else:
+                            x1, y1, x2, y2 = 0.0, 0.0, float(img_w), float(img_h)
+                        detections.append({
+                            'label': label,
+                            'confidence': round(conf, 4),
+                            'bbox': [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
+                            'quantity': 1,
+                        })
             else:
                 # Fully local offline pipeline: fast YOLO + OCR first, then BLIP with OCR hint
                 set_progress(key, 'objects', 'Detecting objects and bounding boxes (YOLOv8n)...', 22)
@@ -301,6 +340,13 @@ class InferenceService:
                 clarity_data=clarity_data,
             )
 
+            warnings_list = list(processed.get('warnings', []))
+            if gemini_warning and not gemini_result:
+                warnings_list.insert(0, {
+                    'type': 'gemini_status',
+                    'message': f'Cloud AI note: {gemini_warning}',
+                })
+
             set_progress(key, 'saving', 'Saving analysis report...', 95)
 
             with transaction.atomic():
@@ -326,7 +372,7 @@ class InferenceService:
                     ocr_confidence=round(ocr_conf, 4),
                     ocr_text=ocr_text,
                     object_count=len(detections),
-                    warnings=processed.get('warnings', []),
+                    warnings=warnings_list,
                     processing_time=round(time.time() - start_time, 2),
                     deep_description=deep_description,
                     theme_analysis=theme_analysis,

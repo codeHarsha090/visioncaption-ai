@@ -3,8 +3,8 @@ Vision LLM Client (Gemini API) - Optional ultra-fast, high-accuracy backend.
 
 Uses only the Python standard library (zero extra RAM / pip dependencies).
 Reads GEMINI_API_KEY from environment variables or a local .env file in BASE_DIR.
-Automatically skipped when no key is configured so local BLIP + YOLO/DETR + OCR
-continues to work offline.
+Automatically falls back across Gemini Flash models on 404 and records a safe
+diagnostic message (never exposing the API key).
 """
 
 import base64
@@ -89,87 +89,142 @@ _ANALYSIS_PROMPT = """Analyze this image carefully and return ONLY a valid JSON 
   "activities": [
     {"activity_name": "Short label", "confidence": 0.9, "rationale": "Brief visual evidence."}
   ],
+  "objects": [
+    {"label": "person", "confidence": 0.94, "box_2d": [100, 200, 900, 800]}
+  ],
   "time_of_day": "Daytime | Morning | Evening / Dusk | Night | Studio / Indoors | Not Applicable",
   "lighting_type": "Natural / Outdoor | Dramatic / Low-Key | Bright / High-Key | Ambient / Indoor | Digital / Synthetic",
   "confidence": 0.93
-}"""
+}
+For "objects", list up to 10 clearly visible main objects with bounding boxes "box_2d" as [ymin, xmin, ymax, xmax] integers scaled from 0 to 1000."""
+
+
+def _extract_error_message(body_bytes: bytes) -> str:
+    try:
+        parsed = json.loads(body_bytes.decode('utf-8', errors='replace'))
+        err = parsed.get('error')
+        if isinstance(err, dict) and err.get('message'):
+            return str(err['message'])[:180]
+    except Exception:
+        pass
+    return body_bytes.decode('utf-8', errors='replace')[:180].strip()
 
 
 class GeminiVisionAnalyzer:
     """Fast cloud vision analyzer powered by the Gemini generateContent REST API."""
 
     API_URL_TEMPLATE = 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+    FALLBACK_MODELS = ('gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite')
 
     def __init__(self, api_key: str | None = None, model: str | None = None, timeout: int = 25):
         self.api_key = api_key if api_key is not None else get_gemini_api_key()
         self.model = model or _get_gemini_model()
         self.timeout = timeout
+        self.last_error: str | None = None
+        self.last_model_used: str | None = None
 
     def is_available(self) -> bool:
         return bool(self.api_key)
+
+    def _model_candidates(self) -> list[str]:
+        ordered = [self.model]
+        for candidate in self.FALLBACK_MODELS:
+            if candidate not in ordered:
+                ordered.append(candidate)
+        return ordered
 
     def analyze(self, image: Image.Image) -> dict | None:
         """
         Analyze a PIL image with Gemini Vision and return parsed dict,
         or None if unavailable/failed so caller falls back cleanly.
         """
+        self.last_error = None
+        self.last_model_used = None
+
         if not self.api_key:
+            self.last_error = 'GEMINI_API_KEY is not configured in environment variables.'
             return None
 
         try:
             b64_image = _image_to_jpeg_base64(image)
-            payload = {
-                'contents': [{
-                    'parts': [
-                        {'text': _ANALYSIS_PROMPT},
-                        {
-                            'inline_data': {
-                                'mime_type': 'image/jpeg',
-                                'data': b64_image,
-                            }
-                        },
-                    ]
-                }],
-                'generationConfig': {
-                    'temperature': 0.2,
-                    'responseMimeType': 'application/json',
-                    'maxOutputTokens': 1024,
-                },
-            }
-            url = self.API_URL_TEMPLATE.format(model=self.model)
+        except Exception as exc:
+            self.last_error = f'Image encoding failed: {exc}'
+            return None
+
+        payload = {
+            'contents': [{
+                'parts': [
+                    {'text': _ANALYSIS_PROMPT},
+                    {
+                        'inline_data': {
+                            'mime_type': 'image/jpeg',
+                            'data': b64_image,
+                        }
+                    },
+                ]
+            }],
+            'generationConfig': {
+                'temperature': 0.2,
+                'responseMimeType': 'application/json',
+                'maxOutputTokens': 1200,
+            },
+        }
+        body_bytes = json.dumps(payload).encode('utf-8')
+
+        for model_name in self._model_candidates():
+            url = self.API_URL_TEMPLATE.format(model=model_name)
             req = urllib.request.Request(
                 url,
-                data=json.dumps(payload).encode('utf-8'),
+                data=body_bytes,
                 headers={
                     'Content-Type': 'application/json',
                     'x-goog-api-key': self.api_key,
                 },
                 method='POST',
             )
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                raw = json.loads(resp.read().decode('utf-8'))
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    raw = json.loads(resp.read().decode('utf-8'))
 
-            candidates = raw.get('candidates') or []
-            if not candidates:
-                logger.warning("Gemini returned no candidates")
+                candidates = raw.get('candidates') or []
+                if not candidates:
+                    self.last_error = f'Gemini ({model_name}) returned no candidates.'
+                    logger.warning(self.last_error)
+                    continue
+
+                parts = candidates[0].get('content', {}).get('parts') or []
+                text = ''.join(p.get('text', '') for p in parts).strip()
+                if not text:
+                    self.last_error = f'Gemini ({model_name}) returned empty output.'
+                    logger.warning(self.last_error)
+                    continue
+
+                if text.startswith('```'):
+                    text = text.strip('`')
+                    if text.lower().startswith('json'):
+                        text = text[4:]
+                    text = text.strip()
+
+                data = json.loads(text)
+                if not isinstance(data, dict) or not data.get('caption'):
+                    self.last_error = f'Gemini ({model_name}) returned unexpected JSON format.'
+                    logger.warning(self.last_error)
+                    continue
+
+                self.last_model_used = model_name
+                self.last_error = None
+                return data
+            except urllib.error.HTTPError as exc:
+                detail = _extract_error_message(exc.read() if hasattr(exc, 'read') else b'')
+                self.last_error = f'Gemini HTTP {exc.code} ({model_name}): {detail}'
+                logger.warning(self.last_error)
+                # Try next model on 404 (model unavailable for key) or 429 (quota on specific model)
+                if exc.code in (404, 429, 503):
+                    continue
                 return None
-            parts = candidates[0].get('content', {}).get('parts') or []
-            text = ''.join(p.get('text', '') for p in parts).strip()
-            if not text:
+            except Exception as exc:
+                self.last_error = f'Gemini error ({model_name}): {exc}'
+                logger.warning(self.last_error)
                 return None
-            # Strip accidental markdown code fences
-            if text.startswith('```'):
-                text = text.strip('`')
-                if text.lower().startswith('json'):
-                    text = text[4:]
-                text = text.strip()
-            data = json.loads(text)
-            if not isinstance(data, dict) or not data.get('caption'):
-                return None
-            return data
-        except urllib.error.HTTPError as exc:
-            logger.warning("Gemini Vision HTTP %s — falling back to local models", exc.code)
-            return None
-        except Exception as exc:
-            logger.warning("Gemini Vision unavailable (%s) — falling back to local models", exc)
-            return None
+
+        return None
