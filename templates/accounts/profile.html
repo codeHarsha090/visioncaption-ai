@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}My Account - VisionCaption AI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card p-4" style="border-radius: 1.25rem;">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4 pb-3"
+                     style="border-bottom: 1px solid var(--border-light);">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle"
+                             style="width: 56px; height: 56px; background: linear-gradient(135deg, var(--color-cyan), var(--color-violet)); color: var(--color-midnight); font-weight: 800; font-size: 1.4rem;">
+                            {{ request.user.username|slice:":1"|upper }}
+                        </div>
+                        <div>
+                            <h3 class="mb-0">{{ request.user.username }}</h3>
+                            <div class="small" style="color: var(--color-slate);">
+                                Joined {{ request.user.date_joined|date:"M d, Y" }}
+                            </div>
+                        </div>
+                    </div>
+                    <form method="post" action="{% url 'accounts:logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-box-arrow-right"></i> Log Out
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Personal Stats -->
+                <div class="row g-2 text-center mb-4">
+                    <div class="col-4">
+                        <div class="p-3 rounded-3" style="background: rgba(8,17,32,0.65); border: 1px solid var(--border-light);">
+                            <div class="fs-4 fw-bold text-cyan">{{ stats.total_uploads }}</div>
+                            <div class="small" style="color: var(--color-slate);">Uploads</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-3 rounded-3" style="background: rgba(8,17,32,0.65); border: 1px solid var(--border-light);">
+                            <div class="fs-4 fw-bold text-mint">{{ stats.completed }}</div>
+                            <div class="small" style="color: var(--color-slate);">Completed</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-3 rounded-3" style="background: rgba(8,17,32,0.65); border: 1px solid var(--border-light);">
+                            <div class="fs-4 fw-bold text-danger">{{ stats.failed }}</div>
+                            <div class="small" style="color: var(--color-slate);">Failed</div>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="{{ form.email.id_for_label }}" class="form-label small" style="color: var(--color-slate);">Email</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                        <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="{{ form.bio.id_for_label }}" class="form-label small" style="color: var(--color-slate);">Bio</label>
+                        {{ form.bio }}
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm px-4">
+                            <i class="bi bi-check-lg"></i> Save Profile
+                        </button>
+                        <a href="{% url 'captioning:history' %}" class="btn btn-outline-primary btn-sm px-3">
+                            <i class="bi bi-clock-history"></i> My History
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

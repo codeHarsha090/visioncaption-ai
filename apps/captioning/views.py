@@ -10,6 +10,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db import close_old_connections, models
 from django.http import JsonResponse, HttpResponse
@@ -85,7 +86,7 @@ def _queue_analysis(upload):
         raise
 
 
-def _create_upload(form):
+def _create_upload(form, user=None):
     image_file = form.cleaned_data['image']
     upload = UploadImage.objects.create(
         image=image_file,
@@ -94,40 +95,56 @@ def _create_upload(form):
         mime_type=form.cleaned_data['mime_type'],
         width=form.cleaned_data['width'],
         height=form.cleaned_data['height'],
+        uploaded_by=user if (user and user.is_authenticated) else None,
         status='pending',
     )
     _queue_analysis(upload)
     return upload
 
 
+def _get_user_upload(request, id, include_deleted=False):
+    """Fetch an upload strictly owned by request.user (or any if staff/superuser)."""
+    qs = UploadImage.objects.all() if include_deleted else UploadImage.objects.filter(is_deleted=False)
+    if request.user.is_superuser:
+        return get_object_or_404(qs, id=id)
+    return get_object_or_404(qs, id=id, uploaded_by=request.user)
+
+
 def dashboard(request):
-    """Display the main dashboard with recent analyses and stats."""
-    recent_uploads = (
-        UploadImage.objects.filter(status='completed', is_deleted=False)
-        .select_related('analysis')[:6]
-    )
-    recent_analyses = []
-    for upload in recent_uploads:
-        try:
-            analysis = upload.analysis
-            recent_analyses.append({
-                'upload': upload,
-                'analysis': analysis,
-                'caption': analysis.caption[:110] + '...' if len(analysis.caption) > 110 else analysis.caption,
-            })
-        except AnalysisResult.DoesNotExist:
-            pass
+    """Display the dashboard with strictly personal analyses for logged-in users."""
+    if request.user.is_authenticated:
+        base_qs = UploadImage.objects.filter(uploaded_by=request.user, is_deleted=False)
+        recent_uploads = (
+            base_qs.filter(status='completed')
+            .select_related('analysis')[:6]
+        )
+        recent_analyses = []
+        for upload in recent_uploads:
+            try:
+                analysis = upload.analysis
+                recent_analyses.append({
+                    'upload': upload,
+                    'analysis': analysis,
+                    'caption': analysis.caption[:110] + '...' if len(analysis.caption) > 110 else analysis.caption,
+                })
+            except AnalysisResult.DoesNotExist:
+                pass
 
-    total_uploads = UploadImage.objects.filter(is_deleted=False).count()
-    completed_analyses = UploadImage.objects.filter(status='completed', is_deleted=False).count()
-    avg_confidence = 0.0
-
-    if completed_analyses > 0:
-        agg = AnalysisResult.objects.filter(
-            upload__status='completed',
-            upload__is_deleted=False,
-        ).aggregate(avg=models.Avg('confidence_score'))
-        avg_confidence = float(agg.get('avg') or 0.0)
+        total_uploads = base_qs.count()
+        completed_analyses = base_qs.filter(status='completed').count()
+        avg_confidence = 0.0
+        if completed_analyses > 0:
+            agg = AnalysisResult.objects.filter(
+                upload__uploaded_by=request.user,
+                upload__status='completed',
+                upload__is_deleted=False,
+            ).aggregate(avg=models.Avg('confidence_score'))
+            avg_confidence = float(agg.get('avg') or 0.0)
+    else:
+        recent_analyses = []
+        total_uploads = 0
+        completed_analyses = 0
+        avg_confidence = 0.0
 
     context = {
         'recent_analyses': recent_analyses,
@@ -162,6 +179,7 @@ def _get_engine_status():
     }
 
 
+@login_required
 def upload_view(request):
     """Display the upload page and handle standard form uploads."""
     _maybe_warmup_models()
@@ -171,7 +189,7 @@ def upload_view(request):
         form = UploadImageForm(request.POST, request.FILES)
         if form.is_valid():
             try:
-                upload = _create_upload(form)
+                upload = _create_upload(form, user=request.user)
                 return render(request, 'upload.html', {
                     'form': UploadImageForm(),
                     'upload_id': str(upload.id),
@@ -194,10 +212,11 @@ def upload_view(request):
     return render(request, 'upload.html', {'form': form, 'engine_status': engine_status})
 
 
+@login_required
 @require_http_methods(["GET"])
 def result_view(request, id):
-    """Display the full analysis result page."""
-    upload = get_object_or_404(UploadImage, id=id)
+    """Display the full analysis result page (strictly owner-only)."""
+    upload = _get_user_upload(request, id, include_deleted=True)
 
     try:
         analysis = upload.analysis
@@ -238,14 +257,15 @@ def result_view(request, id):
     return render(request, 'result.html', context)
 
 
+@login_required
 @require_http_methods(["GET"])
 def history_view(request):
-    """Display analysis history with working search, date, and status filters."""
+    """Display strictly the logged-in user's analysis history with filters."""
     search_query = request.GET.get('q', '').strip()
     date_filter = request.GET.get('date', '').strip()
     status_filter = request.GET.get('status', '').strip()
 
-    uploads = UploadImage.objects.filter(is_deleted=False).select_related('analysis')
+    uploads = UploadImage.objects.filter(uploaded_by=request.user, is_deleted=False).select_related('analysis')
 
     if status_filter:
         uploads = uploads.filter(status=status_filter)
@@ -298,10 +318,11 @@ def history_view(request):
     return render(request, 'history.html', context)
 
 
+@login_required
 @require_http_methods(["GET"])
 def references_view(request, id):
-    """Display references page for an analysis."""
-    upload = get_object_or_404(UploadImage, id=id)
+    """Display references page for an owned analysis."""
+    upload = _get_user_upload(request, id, include_deleted=True)
     analysis = get_object_or_404(AnalysisResult, upload=upload)
     references = analysis.references.all()
 
@@ -312,10 +333,11 @@ def references_view(request, id):
     })
 
 
+@login_required
 @require_http_methods(["POST"])
 def delete_upload(request, id):
-    """Soft delete an uploaded image."""
-    upload = get_object_or_404(UploadImage, id=id)
+    """Soft delete an uploaded image owned by the user."""
+    upload = _get_user_upload(request, id, include_deleted=True)
     upload.is_deleted = True
     upload.deleted_at = timezone.now()
     upload.save(update_fields=['is_deleted', 'deleted_at'])
@@ -324,10 +346,14 @@ def delete_upload(request, id):
     return redirect('captioning:history')
 
 
+@login_required
 @require_http_methods(["POST"])
 def restore_upload(request, id):
-    """Restore a soft-deleted uploaded image."""
-    upload = get_object_or_404(UploadImage, id=id, is_deleted=True)
+    """Restore a soft-deleted uploaded image owned by the user."""
+    qs = UploadImage.objects.filter(is_deleted=True)
+    if not request.user.is_superuser:
+        qs = qs.filter(uploaded_by=request.user)
+    upload = get_object_or_404(qs, id=id)
     upload.is_deleted = False
     upload.deleted_at = None
     upload.save(update_fields=['is_deleted', 'deleted_at'])
@@ -336,10 +362,11 @@ def restore_upload(request, id):
     return redirect('captioning:history')
 
 
+@login_required
 @require_http_methods(["POST"])
 def reanalyze_upload(request, id):
-    """Re-queue an upload for fresh AI analysis (fixes stuck/failed/outdated records)."""
-    upload = get_object_or_404(UploadImage, id=id, is_deleted=False)
+    """Re-queue an owned upload for fresh AI analysis."""
+    upload = _get_user_upload(request, id, include_deleted=False)
     upload.status = 'pending'
     upload.error_message = ''
     upload.save(update_fields=['status', 'error_message'])
@@ -367,19 +394,21 @@ def reanalyze_upload(request, id):
     })
 
 
+@login_required
 @require_http_methods(["GET"])
 def api_analyze(request, id):
-    """Return full JSON API for analysis results."""
-    upload = get_object_or_404(UploadImage, id=id)
+    """Return full JSON API for an owned analysis result."""
+    upload = _get_user_upload(request, id, include_deleted=True)
     analysis = get_object_or_404(AnalysisResult, upload=upload)
     data = ExportService().export_json(analysis)
     return JsonResponse(data)
 
 
+@login_required
 @require_http_methods(["GET"])
 def analysis_status(request, id):
-    """Return the processing status and live stage progress for an uploaded image."""
-    upload = get_object_or_404(UploadImage, id=id)
+    """Return the processing status and live stage progress for an owned image."""
+    upload = _get_user_upload(request, id, include_deleted=True)
     data = {'status': upload.status}
 
     if upload.status == 'completed':
@@ -404,10 +433,11 @@ def analysis_status(request, id):
     return JsonResponse(data)
 
 
+@login_required
 @require_http_methods(["POST"])
 def api_feedback(request, id):
-    """Submit user feedback for an analysis."""
-    upload = get_object_or_404(UploadImage, id=id)
+    """Submit user feedback for an owned analysis."""
+    upload = _get_user_upload(request, id, include_deleted=True)
     analysis = get_object_or_404(AnalysisResult, upload=upload)
 
     form = UserFeedbackForm(request.POST)
@@ -432,10 +462,11 @@ def api_feedback(request, id):
     return JsonResponse({'success': False, 'errors': form.errors}, status=400)
 
 
+@login_required
 @require_http_methods(["GET"])
 def export_json(request, id):
-    """Export analysis as downloadable JSON."""
-    upload = get_object_or_404(UploadImage, id=id)
+    """Export an owned analysis as downloadable JSON."""
+    upload = _get_user_upload(request, id, include_deleted=True)
     analysis = get_object_or_404(AnalysisResult, upload=upload)
     json_data = ExportService().export_json(analysis)
     response = JsonResponse(json_data, json_dumps_params={'indent': 2})
@@ -443,10 +474,11 @@ def export_json(request, id):
     return response
 
 
+@login_required
 @require_http_methods(["GET"])
 def export_pdf(request, id):
-    """Export analysis as downloadable PDF."""
-    upload = get_object_or_404(UploadImage, id=id)
+    """Export an owned analysis as downloadable PDF."""
+    upload = _get_user_upload(request, id, include_deleted=True)
     analysis = get_object_or_404(AnalysisResult, upload=upload)
     pdf_content = ExportService().export_pdf(analysis)
     response = HttpResponse(pdf_content, content_type='application/pdf')
@@ -456,12 +488,19 @@ def export_pdf(request, id):
 
 @require_http_methods(["POST"])
 def ajax_upload(request):
-    """Handle AJAX image upload and queue background analysis."""
+    """Handle AJAX image upload and queue background analysis (authenticated only)."""
+    if not request.user.is_authenticated:
+        return JsonResponse({
+            'success': False,
+            'error': 'Please log in or create an account to analyze images.',
+            'login_url': reverse('accounts:login'),
+        }, status=401)
+
     form = UploadImageForm(request.POST, request.FILES)
 
     if form.is_valid():
         try:
-            upload = _create_upload(form)
+            upload = _create_upload(form, user=request.user)
         except RuntimeError:
             logger.exception("Could not queue image analysis")
             return JsonResponse({

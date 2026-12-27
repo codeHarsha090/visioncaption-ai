@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Sign Up - VisionCaption AI{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-md-5">
+    <div class="row justify-content-center">
+        <div class="col-sm-10 col-md-7 col-lg-5">
+            <div class="card p-4 p-md-4" style="border-radius: 1.25rem;">
+                <div class="text-center mb-4">
+                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2"
+                         style="width: 54px; height: 54px; background: linear-gradient(135deg, rgba(18,215,255,0.2), rgba(139,92,246,0.25)); border: 1px solid rgba(18,215,255,0.35);">
+                        <i class="bi bi-person-plus text-cyan" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <h2 class="mb-1">Create Account</h2>
+                    <p class="small mb-0" style="color: var(--color-slate);">
+                        Your uploads &amp; history stay private to your account across every device.
+                    </p>
+                </div>
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger py-2 small" role="alert">
+                    {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+                </div>
+                {% endif %}
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+                    <div class="mb-3">
+                        <label for="{{ form.username.id_for_label }}" class="form-label small" style="color: var(--color-slate);">
+                            Username
+                        </label>
+                        {{ form.username }}
+                        {% if form.username.errors %}
+                        <div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.email.id_for_label }}" class="form-label small" style="color: var(--color-slate);">
+                            Email
+                        </label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                        <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.password1.id_for_label }}" class="form-label small" style="color: var(--color-slate);">
+                            Password
+                        </label>
+                        {{ form.password1 }}
+                        {% if form.password1.errors %}
+                        <div class="text-danger small mt-1">{{ form.password1.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="{{ form.password2.id_for_label }}" class="form-label small" style="color: var(--color-slate);">
+                            Confirm Password
+                        </label>
+                        {{ form.password2 }}
+                        {% if form.password2.errors %}
+                        <div class="text-danger small mt-1">{{ form.password2.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2">
+                        <i class="bi bi-stars"></i> Create Free Account
+                    </button>
+                </form>
+
+                <hr class="my-4" style="border-color: var(--border-light);">
+                <p class="text-center small mb-0" style="color: var(--color-slate);">
+                    Already have an account?
+                    <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="text-cyan fw-semibold text-decoration-none">
+                        Log in
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -52,6 +52,30 @@
                             <i class="bi bi-clock-history"></i> History
                         </a>
                     </li>
+                    {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'accounts:profile' %}">
+                            <i class="bi bi-person-circle"></i> {{ user.username }}
+                        </a>
+                    </li>
+                    <li class="nav-item d-flex align-items-center ms-lg-1">
+                        <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-light mt-2 mt-lg-0">
+                                <i class="bi bi-box-arrow-right"></i> Log Out
+                            </button>
+                        </form>
+                    </li>
+                    {% else %}
+                    <li class="nav-item ms-lg-2 d-flex align-items-center gap-2 mt-2 mt-lg-0">
+                        <a href="{% url 'accounts:login' %}" class="btn btn-sm btn-outline-light">
+                            Log In
+                        </a>
+                        <a href="{% url 'accounts:signup' %}" class="btn btn-sm btn-primary">
+                            Sign Up
+                        </a>
+                    </li>
+                    {% endif %}
                     <li class="nav-item d-none" id="desktop-install-item">
                         <button type="button" class="btn btn-sm btn-outline-primary ms-lg-2 mt-2 mt-lg-0" id="desktop-install-btn">
                             <i class="bi bi-download"></i> Install App
@@ -144,6 +168,19 @@
             <i class="bi bi-clock-history"></i>
             <span>History</span>
         </a>
+        {% if user.is_authenticated %}
+        <a href="{% url 'accounts:profile' %}"
+           class="mobile-nav-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
+            <i class="bi bi-person-circle"></i>
+            <span>Account</span>
+        </a>
+        {% else %}
+        <a href="{% url 'accounts:login' %}"
+           class="mobile-nav-item {% if request.resolver_match.url_name == 'login' or request.resolver_match.url_name == 'signup' %}active{% endif %}">
+            <i class="bi bi-person"></i>
+            <span>Log In</span>
+        </a>
+        {% endif %}
         <button type="button" class="mobile-nav-item d-none" id="mobile-install-btn">
             <i class="bi bi-phone"></i>
             <span>Install</span>
