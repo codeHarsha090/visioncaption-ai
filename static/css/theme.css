@@ -185,16 +185,17 @@ body {
    Buttons
    ======================================== */
 .btn {
-    border-radius: 0.5rem;
+    border-radius: 0.6rem;
     font-weight: 600;
-    padding: 0.625rem 1.25rem;
+    padding: 0.6rem 1.15rem;
     transition: var(--transition-normal);
-    border: none;
+    border: 1px solid transparent;
 }
 
 .btn-primary {
     background: linear-gradient(135deg, var(--color-cyan), var(--color-violet));
     color: var(--color-midnight);
+    border-color: transparent;
 }
 
 .btn-primary:hover {
@@ -204,8 +205,8 @@ body {
 }
 
 .btn-outline-primary {
-    background: transparent;
-    border: 2px solid var(--color-cyan);
+    background: rgba(18, 215, 255, 0.08);
+    border: 1.5px solid var(--color-cyan);
     color: var(--color-cyan);
 }
 
@@ -216,13 +217,62 @@ body {
 }
 
 .btn-outline-light {
-    border: 2px solid var(--text-secondary);
-    color: var(--text-secondary);
+    background: rgba(148, 163, 184, 0.08);
+    border: 1.5px solid rgba(203, 213, 225, 0.55);
+    color: #e2e8f0;
 }
 
 .btn-outline-light:hover {
-    background: var(--text-secondary);
+    background: rgba(226, 232, 240, 0.9);
     color: var(--color-midnight);
+}
+
+.btn-outline-danger {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1.5px solid rgba(248, 113, 113, 0.72);
+    color: #fca5a5;
+}
+
+.btn-outline-danger:hover {
+    background: #ef4444;
+    border-color: #ef4444;
+    color: #fff;
+}
+
+.btn-outline-info {
+    background: rgba(14, 165, 233, 0.12);
+    border: 1.5px solid rgba(56, 189, 248, 0.65);
+    color: #7dd3fc;
+}
+
+.btn-outline-info:hover {
+    background: #0ea5e9;
+    border-color: #0ea5e9;
+    color: #081120;
+}
+
+.btn-outline-success {
+    background: rgba(16, 185, 129, 0.12);
+    border: 1.5px solid rgba(52, 211, 153, 0.65);
+    color: #6ee7b7;
+}
+
+.btn-outline-success:hover {
+    background: #10b981;
+    border-color: #10b981;
+    color: #081120;
+}
+
+.btn-outline-secondary {
+    background: rgba(148, 163, 184, 0.1);
+    border: 1.5px solid rgba(148, 163, 184, 0.45);
+    color: #cbd5e1;
+}
+
+.btn-outline-secondary:hover {
+    background: #475569;
+    border-color: #64748b;
+    color: #fff;
 }
 
 .btn-success {

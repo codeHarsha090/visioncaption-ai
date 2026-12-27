@@ -4,9 +4,10 @@
 }
 
 .hero-section {
-    padding: 3rem 0;
+    padding: 2.75rem 2rem;
     background: linear-gradient(135deg, #0f1a2e 0%, #081120 100%);
-    border-radius: 1rem;
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    border-radius: 1.25rem;
     margin-bottom: 2rem;
 }
 
@@ -36,17 +37,24 @@
 
 .ai-features-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1rem;
-    max-width: 400px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+    width: 100%;
+    max-width: 420px;
 }
 
 .feature-card {
     background: #162035;
     border: 1px solid rgba(139, 92, 246, 0.3);
-    border-radius: 0.75rem;
-    padding: 1.5rem;
+    border-radius: 0.85rem;
+    padding: 1.15rem 0.75rem;
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 0;
     transition: all 0.25s ease;
 }
 
@@ -57,15 +65,17 @@
 }
 
 .feature-card i {
-    font-size: 2rem;
+    font-size: 1.65rem;
     color: #12d7ff;
-    margin-bottom: 0.5rem;
     display: block;
+    line-height: 1;
 }
 
 .feature-card span {
-    font-size: 0.85rem;
-    color: #94a3b8;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    white-space: nowrap;
 }
 
 .stats-section {
@@ -224,20 +234,90 @@
     font-size: 0.85rem;
 }
 
+@media (max-width: 991.98px) {
+    .hero-visual {
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .ai-features-grid {
+        max-width: 100%;
+    }
+}
+
 @media (max-width: 768px) {
+    .dashboard-container {
+        padding: 1.1rem 0 2rem;
+    }
+
+    .hero-section {
+        padding: 1.5rem 1.15rem;
+        border-radius: 1rem;
+        margin-bottom: 1.25rem;
+    }
+
     .hero-title {
-        font-size: 1.75rem;
+        font-size: 1.7rem;
+        margin-bottom: 0.7rem;
     }
-    
+
+    .hero-subtitle {
+        font-size: 0.94rem;
+        margin-bottom: 1.25rem;
+    }
+
     .hero-actions {
-        flex-direction: column;
-    }
-    
-    .hero-actions .btn {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.65rem;
         width: 100%;
     }
-    
+
+    .hero-actions .btn {
+        width: 100%;
+        padding: 0.68rem 0.5rem;
+        font-size: 0.88rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        white-space: nowrap;
+    }
+
     .ai-features-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.6rem;
+    }
+
+    .feature-card {
+        padding: 0.9rem 0.4rem;
+        border-radius: 0.75rem;
+    }
+
+    .feature-card i {
+        font-size: 1.35rem;
+    }
+
+    .feature-card span {
+        font-size: 0.74rem;
+    }
+
+    .stats-section {
+        margin-bottom: 1.25rem;
+    }
+
+    .stat-card {
+        padding: 1rem;
+    }
+
+    .stat-icon {
+        width: 48px;
+        height: 48px;
+        flex-shrink: 0;
+    }
+
+    .stat-number {
+        font-size: 1.5rem;
     }
 }

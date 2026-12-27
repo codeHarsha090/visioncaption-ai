@@ -283,6 +283,21 @@ class UploadAnalysisQueueTests(TestCase):
         self.assertTrue(User.objects.filter(username='charlie').exists())
         self.assertNotContains(self.client.get(reverse('captioning:history')), 'alice_secret.png')
 
+        # Profile avatar upload & update works cleanly
+        avatar_resp = self.client.post(
+            reverse('accounts:profile'),
+            {
+                'email': 'charlie@example.com',
+                'bio': 'Testing avatar upload',
+                'avatar': self._image_file(),
+            },
+            follow=True,
+        )
+        self.assertEqual(avatar_resp.status_code, 200)
+        charlie = User.objects.get(username='charlie')
+        self.assertTrue(bool(charlie.avatar))
+        self.assertEqual(charlie.bio, 'Testing avatar upload')
+
     def test_inference_service_lazy_init(self):
         from .services.inference_service import InferenceService
         svc = InferenceService()

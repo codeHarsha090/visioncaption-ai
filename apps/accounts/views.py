@@ -71,12 +71,16 @@ def logout_view(request):
 
 @login_required
 def profile_view(request):
-    """View and edit user profile + personal analysis stats."""
+    """View and edit user profile (with avatar upload) + personal analysis stats."""
     if request.method == 'POST':
-        form = ProfileForm(request.POST, instance=request.user)
+        form = ProfileForm(request.POST, request.FILES, instance=request.user)
         if form.is_valid():
-            form.save()
-            messages.success(request, "Profile updated.")
+            user = form.save(commit=False)
+            if form.cleaned_data.get('remove_avatar') and user.avatar:
+                user.avatar.delete(save=False)
+                user.avatar = None
+            user.save()
+            messages.success(request, "Profile updated successfully!")
             return redirect('accounts:profile')
     else:
         form = ProfileForm(instance=request.user)

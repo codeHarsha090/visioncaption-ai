@@ -2,79 +2,419 @@
 
 {% block title %}My Account - VisionCaption AI{% endblock %}
 
+{% block extra_css %}
+<style>
+    .profile-wrap {
+        padding: 1.5rem 0 2.5rem;
+    }
+
+    .profile-shell {
+        background: linear-gradient(180deg, rgba(22, 32, 53, 0.96) 0%, rgba(15, 26, 46, 0.96) 100%);
+        border: 1px solid rgba(139, 92, 246, 0.32);
+        border-radius: 1.35rem;
+        overflow: hidden;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+    }
+
+    .profile-banner {
+        height: 88px;
+        background: linear-gradient(120deg, rgba(18, 215, 255, 0.25) 0%, rgba(139, 92, 246, 0.32) 55%, rgba(124, 255, 178, 0.18) 100%);
+        border-bottom: 1px solid rgba(139, 92, 246, 0.25);
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-end;
+        padding: 0.9rem 1rem;
+    }
+
+    .profile-body {
+        padding: 0 1.5rem 1.65rem;
+    }
+
+    .profile-identity {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        margin-top: -50px;
+        margin-bottom: 1.35rem;
+    }
+
+    .avatar-ring {
+        position: relative;
+        width: 104px;
+        height: 104px;
+        border-radius: 50%;
+        padding: 3px;
+        background: linear-gradient(135deg, var(--color-cyan), var(--color-violet));
+        box-shadow: 0 8px 26px rgba(18, 215, 255, 0.25);
+        margin-bottom: 0.85rem;
+    }
+
+    .avatar-inner {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        overflow: hidden;
+        background: #081120;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.35rem;
+        font-weight: 800;
+        color: var(--color-cyan);
+    }
+
+    .avatar-inner img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }
+
+    .avatar-camera-btn {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--color-cyan), var(--color-violet));
+        color: #081120;
+        border: 3px solid #162035;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 0.9rem;
+        transition: transform 0.16s ease;
+    }
+
+    .avatar-camera-btn:hover {
+        transform: scale(1.08);
+    }
+
+    .profile-username {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: #fff;
+        margin: 0 0 0.25rem;
+        word-break: break-word;
+    }
+
+    .profile-joined-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.24rem 0.72rem;
+        border-radius: 999px;
+        background: rgba(8, 17, 32, 0.7);
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        color: #94a3b8;
+        font-size: 0.76rem;
+    }
+
+    .avatar-actions-row {
+        display: flex;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .profile-stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.65rem;
+        margin-bottom: 1.4rem;
+    }
+
+    .profile-stat-box {
+        background: rgba(8, 17, 32, 0.72);
+        border: 1px solid rgba(139, 92, 246, 0.24);
+        border-radius: 0.9rem;
+        padding: 0.85rem 0.4rem;
+        text-align: center;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .profile-stat-num {
+        font-size: 1.5rem;
+        font-weight: 800;
+        line-height: 1.15;
+        margin-bottom: 0.2rem;
+    }
+
+    .profile-stat-label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .profile-form-card {
+        background: rgba(8, 17, 32, 0.55);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 1rem;
+        padding: 1.15rem;
+    }
+
+    .profile-section-title {
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--color-cyan);
+        margin-bottom: 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .profile-btn-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.65rem;
+        margin-top: 1rem;
+    }
+
+    .profile-btn-row .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        white-space: nowrap;
+        padding: 0.65rem 0.75rem;
+        font-size: 0.88rem;
+    }
+
+    .logout-top-btn {
+        padding: 0.35rem 0.75rem;
+        font-size: 0.8rem;
+        border-radius: 999px;
+        background: rgba(8, 17, 32, 0.78);
+        border: 1.5px solid rgba(248, 113, 113, 0.78);
+        color: #fca5a5;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .logout-top-btn:hover {
+        background: #ef4444;
+        border-color: #ef4444;
+        color: #fff;
+    }
+
+    @media (max-width: 576px) {
+        .profile-wrap {
+            padding: 1rem 0 2rem;
+        }
+        .profile-body {
+            padding: 0 1rem 1.25rem;
+        }
+        .avatar-ring {
+            width: 96px;
+            height: 96px;
+        }
+        .profile-stat-box {
+            padding: 0.7rem 0.25rem;
+            border-radius: 0.75rem;
+        }
+        .profile-stat-num {
+            font-size: 1.3rem;
+        }
+        .profile-stat-label {
+            font-size: 0.64rem;
+            letter-spacing: 0.01em;
+        }
+        .profile-form-card {
+            padding: 1rem;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6">
-            <div class="card p-4" style="border-radius: 1.25rem;">
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4 pb-3"
-                     style="border-bottom: 1px solid var(--border-light);">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="d-flex align-items-center justify-content-center rounded-circle"
-                             style="width: 56px; height: 56px; background: linear-gradient(135deg, var(--color-cyan), var(--color-violet)); color: var(--color-midnight); font-weight: 800; font-size: 1.4rem;">
-                            {{ request.user.username|slice:":1"|upper }}
-                        </div>
-                        <div>
-                            <h3 class="mb-0">{{ request.user.username }}</h3>
-                            <div class="small" style="color: var(--color-slate);">
-                                Joined {{ request.user.date_joined|date:"M d, Y" }}
+<div class="profile-wrap">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                <div class="profile-shell">
+                    <!-- Gradient Top Banner with Bordered Logout -->
+                    <div class="profile-banner">
+                        <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
+                            {% csrf_token %}
+                            <button type="submit" class="logout-top-btn">
+                                <i class="bi bi-box-arrow-right"></i> Log Out
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="profile-body">
+                        <form method="post" enctype="multipart/form-data" id="profile-form">
+                            {% csrf_token %}
+                            {{ form.avatar }}
+                            {{ form.remove_avatar }}
+
+                            <!-- Avatar & Identity -->
+                            <div class="profile-identity">
+                                <div class="avatar-ring">
+                                    <div class="avatar-inner" id="avatar-preview-box">
+                                        {% if request.user.avatar %}
+                                        <img src="{{ request.user.avatar.url }}" alt="{{ request.user.username }}" id="avatar-preview-img">
+                                        {% else %}
+                                        <span id="avatar-initial">{{ request.user.username|slice:":1"|upper }}</span>
+                                        <img src="" alt="" id="avatar-preview-img" class="d-none">
+                                        {% endif %}
+                                    </div>
+                                    <button type="button" class="avatar-camera-btn" id="avatar-pick-btn" title="Upload profile photo" aria-label="Upload profile photo">
+                                        <i class="bi bi-camera-fill"></i>
+                                    </button>
+                                </div>
+
+                                <h2 class="profile-username">{{ request.user.username }}</h2>
+                                <span class="profile-joined-pill">
+                                    <i class="bi bi-calendar3"></i> Joined {{ request.user.date_joined|date:"M d, Y" }}
+                                </span>
+
+                                <div class="avatar-actions-row">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="avatar-change-btn">
+                                        <i class="bi bi-image"></i> Change Photo
+                                    </button>
+                                    {% if request.user.avatar %}
+                                    <button type="button" class="btn btn-sm btn-outline-danger" id="avatar-remove-btn">
+                                        <i class="bi bi-trash"></i> Remove
+                                    </button>
+                                    {% endif %}
+                                </div>
+                                {% if form.avatar.errors %}
+                                <div class="text-danger small mt-2">{{ form.avatar.errors.0 }}</div>
+                                {% endif %}
+                                <div class="small mt-1 d-none" id="avatar-pending-note" style="color: var(--color-mint);">
+                                    New photo selected — tap <strong>Save Profile</strong> to apply.
+                                </div>
                             </div>
-                        </div>
-                    </div>
-                    <form method="post" action="{% url 'accounts:logout' %}">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-sm btn-outline-danger">
-                            <i class="bi bi-box-arrow-right"></i> Log Out
-                        </button>
-                    </form>
-                </div>
 
-                <!-- Personal Stats -->
-                <div class="row g-2 text-center mb-4">
-                    <div class="col-4">
-                        <div class="p-3 rounded-3" style="background: rgba(8,17,32,0.65); border: 1px solid var(--border-light);">
-                            <div class="fs-4 fw-bold text-cyan">{{ stats.total_uploads }}</div>
-                            <div class="small" style="color: var(--color-slate);">Uploads</div>
-                        </div>
-                    </div>
-                    <div class="col-4">
-                        <div class="p-3 rounded-3" style="background: rgba(8,17,32,0.65); border: 1px solid var(--border-light);">
-                            <div class="fs-4 fw-bold text-mint">{{ stats.completed }}</div>
-                            <div class="small" style="color: var(--color-slate);">Completed</div>
-                        </div>
-                    </div>
-                    <div class="col-4">
-                        <div class="p-3 rounded-3" style="background: rgba(8,17,32,0.65); border: 1px solid var(--border-light);">
-                            <div class="fs-4 fw-bold text-danger">{{ stats.failed }}</div>
-                            <div class="small" style="color: var(--color-slate);">Failed</div>
-                        </div>
+                            <!-- Personal Stats (Guaranteed Fit on Mobile) -->
+                            <div class="profile-stats-grid">
+                                <div class="profile-stat-box">
+                                    <div class="profile-stat-num text-cyan">{{ stats.total_uploads }}</div>
+                                    <div class="profile-stat-label">Uploads</div>
+                                </div>
+                                <div class="profile-stat-box">
+                                    <div class="profile-stat-num text-mint">{{ stats.completed }}</div>
+                                    <div class="profile-stat-label">Done</div>
+                                </div>
+                                <div class="profile-stat-box">
+                                    <div class="profile-stat-num" style="color: #fda4af;">{{ stats.failed }}</div>
+                                    <div class="profile-stat-label">Failed</div>
+                                </div>
+                            </div>
+
+                            <!-- Edit Profile Form -->
+                            <div class="profile-form-card">
+                                <div class="profile-section-title">
+                                    <i class="bi bi-person-gear"></i> Account Details
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="{{ form.email.id_for_label }}" class="form-label small" style="color: var(--color-slate);">Email Address</label>
+                                    {{ form.email }}
+                                    {% if form.email.errors %}
+                                    <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+                                    {% endif %}
+                                </div>
+
+                                <div class="mb-2">
+                                    <label for="{{ form.bio.id_for_label }}" class="form-label small" style="color: var(--color-slate);">Bio</label>
+                                    {{ form.bio }}
+                                </div>
+
+                                <div class="profile-btn-row">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-check-lg"></i> Save Profile
+                                    </button>
+                                    <a href="{% url 'captioning:history' %}" class="btn btn-outline-primary">
+                                        <i class="bi bi-clock-history"></i> My History
+                                    </a>
+                                </div>
+                            </div>
+                        </form>
                     </div>
                 </div>
-
-                <form method="post">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label for="{{ form.email.id_for_label }}" class="form-label small" style="color: var(--color-slate);">Email</label>
-                        {{ form.email }}
-                        {% if form.email.errors %}
-                        <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-                    <div class="mb-3">
-                        <label for="{{ form.bio.id_for_label }}" class="form-label small" style="color: var(--color-slate);">Bio</label>
-                        {{ form.bio }}
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
-                        <button type="submit" class="btn btn-primary btn-sm px-4">
-                            <i class="bi bi-check-lg"></i> Save Profile
-                        </button>
-                        <a href="{% url 'captioning:history' %}" class="btn btn-outline-primary btn-sm px-3">
-                            <i class="bi bi-clock-history"></i> My History
-                        </a>
-                    </div>
-                </form>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('avatar-file-input');
+    const pickBtn = document.getElementById('avatar-pick-btn');
+    const changeBtn = document.getElementById('avatar-change-btn');
+    const removeBtn = document.getElementById('avatar-remove-btn');
+    const removeFlag = document.getElementById('id_remove_avatar');
+    const previewImg = document.getElementById('avatar-preview-img');
+    const initialSpan = document.getElementById('avatar-initial');
+    const pendingNote = document.getElementById('avatar-pending-note');
+
+    const openPicker = function() {
+        if (fileInput) fileInput.click();
+    };
+    if (pickBtn) pickBtn.addEventListener('click', openPicker);
+    if (changeBtn) changeBtn.addEventListener('click', openPicker);
+
+    if (fileInput) {
+        fileInput.addEventListener('change', function() {
+            const file = this.files && this.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                alert('Please select an image file (JPG, PNG, WebP, or GIF).');
+                this.value = '';
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Profile photo must be 5 MB or smaller.');
+                this.value = '';
+                return;
+            }
+            if (removeFlag) removeFlag.value = '';
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                if (previewImg) {
+                    previewImg.src = e.target.result;
+                    previewImg.classList.remove('d-none');
+                }
+                if (initialSpan) initialSpan.classList.add('d-none');
+                if (pendingNote) pendingNote.classList.remove('d-none');
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    if (removeBtn) {
+        removeBtn.addEventListener('click', function() {
+            if (removeFlag) removeFlag.value = 'true';
+            if (fileInput) fileInput.value = '';
+            if (previewImg) {
+                previewImg.src = '';
+                previewImg.classList.add('d-none');
+            }
+            if (pendingNote) {
+                pendingNote.textContent = 'Photo will be removed — tap Save Profile to confirm.';
+                pendingNote.classList.remove('d-none');
+            }
+        });
+    }
+});
+</script>
 {% endblock %}

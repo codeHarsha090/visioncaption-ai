@@ -101,19 +101,43 @@ class LoginForm(forms.Form):
 
 
 class ProfileForm(forms.ModelForm):
-    """Allow users to update their display email and bio."""
+    """Allow users to update their avatar image, email, and bio."""
+
+    MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
+    ALLOWED_AVATAR_EXTS = ('.jpg', '.jpeg', '.png', '.webp', '.gif')
+
+    remove_avatar = forms.BooleanField(required=False, widget=forms.HiddenInput())
 
     class Meta:
         model = User
-        fields = ('email', 'bio')
+        fields = ('avatar', 'email', 'bio')
         widgets = {
-            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'avatar': forms.ClearableFileInput(attrs={
+                'class': 'd-none',
+                'accept': 'image/*',
+                'id': 'avatar-file-input',
+            }),
+            'email': forms.EmailInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'you@example.com',
+            }),
             'bio': forms.Textarea(attrs={
                 'class': 'form-control',
                 'rows': 3,
-                'placeholder': 'Short bio (optional)...',
+                'placeholder': 'Tell us a bit about yourself (optional)...',
             }),
         }
+
+    def clean_avatar(self):
+        avatar = self.cleaned_data.get('avatar')
+        if not avatar:
+            return avatar
+        if hasattr(avatar, 'size') and avatar.size > self.MAX_AVATAR_BYTES:
+            raise forms.ValidationError('Profile photo must be 5 MB or smaller.')
+        name = getattr(avatar, 'name', '').lower()
+        if name and not name.endswith(self.ALLOWED_AVATAR_EXTS):
+            raise forms.ValidationError('Please upload a JPG, PNG, WebP, or GIF image.')
+        return avatar
 
     def clean_email(self):
         email = self.cleaned_data.get('email', '').strip().lower()

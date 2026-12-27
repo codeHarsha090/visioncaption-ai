@@ -11,7 +11,8 @@ class User(AbstractUser):
     Extends Django's AbstractUser with additional fields if needed.
     """
     
-    # Add custom fields here if needed
+    # Profile fields
+    avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
     bio = models.TextField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

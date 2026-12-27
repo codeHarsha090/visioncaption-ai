@@ -1,5 +1,5 @@
 // VisionCaption AI - Service Worker (PWA Offline Shell)
-const CACHE_NAME = 'visioncaption-v5';
+const CACHE_NAME = 'visioncaption-v6';
 const STATIC_ASSETS = [
   '/offline/',
   '/static/css/theme.css',
