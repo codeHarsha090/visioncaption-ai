@@ -40,7 +40,54 @@
         margin-bottom: 0.25rem;
     }
 
-    .result-subtitle { color: var(--color-slate); margin-bottom: 0; font-size: 0.95rem; }
+    .result-subtitle {
+        color: var(--color-slate);
+        margin-bottom: 0;
+        font-size: 0.92rem;
+        word-break: break-word;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .result-engine-badge {
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0.24rem 0.6rem;
+        border-radius: 999px;
+        background: rgba(18, 215, 255, 0.16);
+        border: 1px solid rgba(18, 215, 255, 0.35);
+        color: var(--color-cyan);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+
+    .result-action-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        justify-content: flex-end;
+        align-items: center;
+    }
+
+    .result-action-grid form {
+        margin: 0;
+    }
+
+    .result-action-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        white-space: nowrap;
+        min-height: 36px;
+        padding: 0.38rem 0.72rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        border-radius: 9px;
+    }
 
     .premium-card {
         background: rgba(22, 32, 53, 0.85);
@@ -292,13 +339,16 @@
         background: rgba(139, 92, 246, 0.1);
         border: 1px solid rgba(139, 92, 246, 0.28);
         border-radius: 8px;
-        padding: 0.6rem 0.9rem;
+        padding: 0.6rem 0.85rem;
         margin-bottom: 0.45rem;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        gap: 0.35rem 0.75rem;
     }
     .object-name { font-weight: 600; color: #fff; text-transform: capitalize; }
+    .object-bbox-text { color: var(--color-slate); font-family: monospace; font-size: 0.75rem; }
     .object-confidence { background: rgba(18, 215, 255, 0.18); color: var(--color-cyan); padding: 0.18rem 0.5rem; border-radius: 5px; font-size: 0.78rem; font-weight: 600; }
 
     /* Tags */
@@ -387,9 +437,87 @@
     .empty-state { text-align: center; padding: 1.25rem; color: var(--color-slate); font-size: 0.9rem; }
     .empty-state i { font-size: 2rem; opacity: 0.35; display: block; margin-bottom: 0.4rem; }
 
+    .rating-chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
     @media (max-width: 768px) {
+        .result-container {
+            padding: 1rem 0 1.5rem;
+        }
+        .result-header {
+            padding: 1.15rem 1rem;
+            border-radius: 14px;
+            margin-bottom: 1.1rem;
+        }
+        .result-title {
+            font-size: 1.45rem;
+            margin-bottom: 0.35rem;
+        }
+        .result-subtitle {
+            font-size: 0.84rem;
+            margin-bottom: 0.2rem;
+        }
+        .result-action-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.45rem;
+            width: 100%;
+            margin-top: 0.25rem;
+        }
+        .result-action-grid form,
+        .result-action-btn {
+            width: 100%;
+        }
+        .result-action-btn {
+            flex-direction: column;
+            gap: 0.18rem;
+            padding: 0.48rem 0.25rem;
+            font-size: 0.72rem;
+            min-height: 52px;
+        }
+        .result-action-btn i {
+            font-size: 0.98rem;
+        }
+        .premium-card {
+            padding: 1.05rem;
+            border-radius: 13px;
+            margin-bottom: 1rem;
+        }
+        .caption-highlight {
+            padding: 0.95rem 1rem;
+            font-size: 1rem;
+            line-height: 1.55;
+        }
+        .color-palette-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .image-meta {
+            gap: 0.55rem;
+        }
+        .meta-items-group {
+            gap: 0.65rem;
+        }
+        .object-bbox-text {
+            display: none;
+        }
+        .kv-row {
+            gap: 0.6rem;
+            font-size: 0.81rem;
+        }
         .zone-cards-row, .zone-cards-row.cols-2 { grid-template-columns: 1fr; }
-        .quick-stats-grid { grid-template-columns: repeat(2, 1fr); }
+        .quick-stats-grid { grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 1rem; }
+        .rating-chip-row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .rating-chip-row .btn {
+            width: 100%;
+            font-size: 0.76rem;
+            padding: 0.38rem 0.25rem;
+        }
     }
 </style>
 {% endblock %}
@@ -399,40 +527,40 @@
     <div class="container">
         <!-- Header -->
         <div class="result-header">
-            <div class="row align-items-center g-3">
-                <div class="col-lg-6">
+            <div class="row align-items-center g-2 g-lg-3">
+                <div class="col-lg-5">
                     <h1 class="result-title">Analysis Result</h1>
                     <p class="result-subtitle">
-                        {{ upload.original_name }}
+                        <span>{{ upload.original_name }}</span>
                         {% if analysis.metadata_analysis.analysis_engine %}
-                        <span class="badge bg-info text-dark ms-2" style="font-size:0.7rem; vertical-align:middle;">
+                        <span class="result-engine-badge">
                             <i class="bi bi-cpu"></i> {{ analysis.metadata_analysis.analysis_engine }}
                         </span>
                         {% endif %}
                     </p>
                 </div>
-                <div class="col-lg-6 text-lg-end">
-                    <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                        <form method="POST" action="{% url 'captioning:reanalyze' upload.id %}" class="d-inline">
+                <div class="col-lg-7">
+                    <div class="result-action-grid">
+                        <a href="{% url 'captioning:upload' %}" class="btn btn-primary result-action-btn">
+                            <i class="bi bi-plus-circle"></i><span>New</span>
+                        </a>
+                        <form method="POST" action="{% url 'captioning:reanalyze' upload.id %}">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-outline-info btn-sm">
-                                <i class="bi bi-arrow-clockwise"></i> Re-analyze
+                            <button type="submit" class="btn btn-outline-info result-action-btn">
+                                <i class="bi bi-arrow-clockwise"></i><span>Retry</span>
                             </button>
                         </form>
-                        <a href="{% url 'captioning:references' upload.id %}" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-bookmark"></i> References
-                        </a>
-                        <a href="{% url 'captioning:export_json' upload.id %}" class="btn btn-outline-success btn-sm">
-                            <i class="bi bi-filetype-json"></i> JSON
-                        </a>
-                        <a href="{% url 'captioning:export_pdf' upload.id %}" class="btn btn-outline-danger btn-sm">
-                            <i class="bi bi-file-earmark-pdf"></i> PDF
-                        </a>
-                        <button type="button" class="btn btn-outline-light btn-sm" id="share-result-btn">
-                            <i class="bi bi-share"></i> Share
+                        <button type="button" class="btn btn-outline-light result-action-btn" id="share-result-btn">
+                            <i class="bi bi-share"></i><span>Share</span>
                         </button>
-                        <a href="{% url 'captioning:upload' %}" class="btn btn-primary btn-sm">
-                            <i class="bi bi-upload"></i> New Image
+                        <a href="{% url 'captioning:export_json' upload.id %}" class="btn btn-outline-success result-action-btn">
+                            <i class="bi bi-filetype-json"></i><span>JSON</span>
+                        </a>
+                        <a href="{% url 'captioning:export_pdf' upload.id %}" class="btn btn-outline-danger result-action-btn">
+                            <i class="bi bi-file-earmark-pdf"></i><span>PDF</span>
+                        </a>
+                        <a href="{% url 'captioning:references' upload.id %}" class="btn btn-outline-primary result-action-btn">
+                            <i class="bi bi-bookmark"></i><span>Refs</span>
                         </a>
                     </div>
                 </div>
@@ -784,7 +912,7 @@
                     <div class="object-item">
                         <span class="object-name">{{ obj.label }}</span>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="small" style="color: var(--color-slate); font-family: monospace;">
+                            <span class="object-bbox-text">
                                 [{{ obj.bbox_x|floatformat:0 }}, {{ obj.bbox_y|floatformat:0 }}, {{ obj.bbox_w|floatformat:0 }}, {{ obj.bbox_h|floatformat:0 }}]
                             </span>
                             <span class="object-confidence">{{ obj.confidence|percentage|floatformat:0 }}%</span>
@@ -959,7 +1087,7 @@
                         {% csrf_token %}
                         <div class="mb-3">
                             <label class="form-label small" style="color: var(--color-slate);">Rating</label>
-                            <div class="d-flex flex-wrap gap-2">
+                            <div class="rating-chip-row">
                                 {% for value, label in feedback_form.fields.rating.choices %}
                                 <div>
                                     <input type="radio" class="btn-check" name="rating" id="rating-{{ value }}" value="{{ value }}" {% if value == 5 %}checked{% endif %}>
