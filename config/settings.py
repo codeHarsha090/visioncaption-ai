@@ -148,7 +148,7 @@ AI_CONFIG = {
     'max_analysis_dim': 1024,
     'prefer_offline_models': True,
     'enable_second_prompt_if_short': True,
-    'gemini_model': 'gemini-2.5-flash',
+    'gemini_model': os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
     'use_gemini_if_configured': True,
 }
 

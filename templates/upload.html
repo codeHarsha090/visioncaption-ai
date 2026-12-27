@@ -11,147 +11,123 @@
 <div class="upload-container">
     <div class="container">
         <div class="row justify-content-center">
-            <div class="col-lg-8">
-                <!-- Page Header -->
-                <div class="page-header text-center">
-                    <h1 class="page-title">Upload Your Image</h1>
-                    <p class="page-subtitle">
-                        Upload any image and our AI will generate a comprehensive analysis including caption, 
-                        scene details, detected objects, OCR text, and more.
+            <div class="col-xl-7 col-lg-8 col-md-10">
+                <!-- Clean Centered Header -->
+                <div class="upload-header text-center">
+                    <h1 class="upload-title">Analyze an Image</h1>
+                    <p class="upload-subtitle">
+                        Get instant captions, object detection, OCR text, colors, and layout insights.
                     </p>
                     {% if engine_status %}
-                    <div class="mt-2 d-inline-flex flex-wrap gap-2 justify-content-center">
-                        <span class="badge {% if engine_status.gemini_ready %}bg-success{% else %}bg-primary{% endif %}">
-                            <i class="bi bi-cpu"></i> Engine: {{ engine_status.engine_label }}
+                    <div class="engine-pill-row">
+                        <span class="engine-pill {% if engine_status.gemini_ready %}is-cloud{% else %}is-local{% endif %}">
+                            <span class="status-dot"></span>
+                            {{ engine_status.engine_label }}
                         </span>
-                        {% if engine_status.ocr_ready %}
-                        <span class="badge bg-info text-dark"><i class="bi bi-chat-quote"></i> OCR Ready</span>
-                        {% endif %}
                     </div>
                     {% endif %}
                 </div>
-                
-                <!-- Upload Form -->
+
+                <!-- Main Upload Card -->
                 <div class="upload-card">
                     <form method="post" enctype="multipart/form-data" id="upload-form"
                           data-upload-url="{% url 'captioning:ajax_upload' %}"
                           data-status-url="{{ status_url|default:'' }}">
                         {% csrf_token %}
-                        
+
                         <!-- Drop Zone -->
                         <div class="drop-zone" id="drop-zone">
-                            <div class="drop-zone-content">
+                            <div class="drop-zone-icon">
                                 <i class="bi bi-cloud-arrow-up"></i>
-                                <h3>Drag & Drop Image</h3>
-                                <p>or click to browse</p>
-                                <span class="drop-zone-hint">
-                                    Supported: JPG, PNG, GIF, BMP, WebP (max 10MB)
-                                </span>
                             </div>
-                            <input type="file" name="image" id="image-input" accept="image/*" required>
-                        </div>
+                            <h3 class="drop-zone-title">Drop your image here</h3>
+                            <p class="drop-zone-sub">or choose from your device &middot; JPG, PNG, WebP, GIF, BMP (max 10 MB)</p>
 
-                        <!-- Mobile Camera / Gallery Quick Actions -->
-                        <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
-                            <button type="button" class="btn btn-outline-primary btn-sm" id="gallery-btn">
-                                <i class="bi bi-images"></i> Choose Photo
-                            </button>
-                            <button type="button" class="btn btn-outline-info btn-sm" id="camera-btn">
-                                <i class="bi bi-camera-fill"></i> Take Photo
-                            </button>
+                            <input type="file" name="image" id="image-input" accept="image/*" required>
                             <input type="file" id="camera-input" accept="image/*" capture="environment" class="d-none">
                         </div>
-                        
-                        <!-- Preview Section (Hidden by default) -->
+
+                        <!-- Clean Integrated Source Actions -->
+                        <div class="source-actions">
+                            <button type="button" class="btn-source" id="gallery-btn">
+                                <i class="bi bi-images"></i> Choose Photo
+                            </button>
+                            <button type="button" class="btn-source btn-source-accent" id="camera-btn">
+                                <i class="bi bi-camera-fill"></i> Take Photo
+                            </button>
+                        </div>
+
+                        <!-- Preview Card -->
                         <div class="preview-section" id="preview-section" style="display: none;">
-                            <div class="preview-header">
-                                <h4>Image Preview</h4>
-                                <button type="button" class="btn btn-sm btn-outline-danger" id="clear-preview">
-                                    <i class="bi bi-x-lg"></i> Clear
-                                </button>
-                            </div>
-                            <div class="preview-content">
-                                <img id="preview-image" class="img-fluid" alt="Preview">
-                            </div>
-                            <div class="preview-info">
-                                <div class="info-grid">
-                                    <div class="info-item">
-                                        <span class="info-label">File Name</span>
-                                        <span class="info-value" id="file-name">-</span>
+                            <div class="preview-layout">
+                                <div class="preview-thumb">
+                                    <img id="preview-image" alt="Selected image preview">
+                                </div>
+                                <div class="preview-details">
+                                    <div class="preview-top-row">
+                                        <span class="preview-filename" id="file-name">-</span>
+                                        <button type="button" class="btn-clear-icon" id="clear-preview" title="Remove image" aria-label="Remove image">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
                                     </div>
-                                    <div class="info-item">
-                                        <span class="info-label">Type</span>
-                                        <span class="info-value" id="file-type">-</span>
-                                    </div>
-                                    <div class="info-item">
-                                        <span class="info-label">Size</span>
-                                        <span class="info-value" id="file-size">-</span>
-                                    </div>
-                                    <div class="info-item">
-                                        <span class="info-label">Dimensions</span>
-                                        <span class="info-value" id="file-dimensions">-</span>
+                                    <div class="meta-chip-grid">
+                                        <div class="meta-chip">
+                                            <span class="meta-chip-label">Type</span>
+                                            <span class="meta-chip-value" id="file-type">-</span>
+                                        </div>
+                                        <div class="meta-chip">
+                                            <span class="meta-chip-label">Size</span>
+                                            <span class="meta-chip-value" id="file-size">-</span>
+                                        </div>
+                                        <div class="meta-chip">
+                                            <span class="meta-chip-label">Dimensions</span>
+                                            <span class="meta-chip-value" id="file-dimensions">-</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        
-                        <!-- Upload Button -->
+
+                        <!-- Primary Submit Button -->
                         <div class="upload-actions">
-                            <button type="submit" class="btn btn-primary btn-lg" id="submit-btn" disabled>
-                                <i class="bi bi-robot"></i> Analyze with AI
+                            <button type="submit" class="btn btn-primary btn-analyze" id="submit-btn" disabled>
+                                <i class="bi bi-stars"></i> Analyze with AI
                             </button>
                         </div>
-                        
-                        <!-- Progress Section (Hidden by default) -->
+
+                        <!-- Real-Time Progress Section -->
                         <div class="progress-section" id="progress-section" style="display: none;">
                             <div class="progress-header">
-                                <h4 id="progress-title"><i class="bi bi-arrow-repeat"></i> Processing...</h4>
+                                <h4 id="progress-title"><i class="bi bi-arrow-repeat spin-icon"></i> Analyzing...</h4>
                                 <span class="processing-time" id="processing-time">0.0s</span>
                             </div>
-                            <div class="progress">
+                            <div class="progress upload-progress">
                                 <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" id="progress-bar" style="width: 5%"></div>
                             </div>
-                            <p class="progress-note" id="progress-note">
-                                Uploading image...
-                            </p>
+                            <p class="progress-note" id="progress-note">Uploading image...</p>
                             <div class="progress-stages" id="progress-stages">
-                                <div class="stage" data-stage="loading"><i class="bi bi-circle"></i> Loading &amp; normalizing image</div>
-                                <div class="stage" data-stage="caption"><i class="bi bi-circle"></i> Generating AI caption (BLIP)</div>
-                                <div class="stage" data-stage="objects"><i class="bi bi-circle"></i> Detecting objects &amp; bounding boxes</div>
-                                <div class="stage" data-stage="ocr"><i class="bi bi-circle"></i> Scanning for visible text (OCR)</div>
-                                <div class="stage" data-stage="analysis"><i class="bi bi-circle"></i> Scene, colors, layout &amp; deep insights</div>
-                                <div class="stage" data-stage="saving"><i class="bi bi-circle"></i> Saving report</div>
+                                <div class="stage" data-stage="loading"><i class="bi bi-circle"></i><span>Loading image</span></div>
+                                <div class="stage" data-stage="caption"><i class="bi bi-circle"></i><span>AI caption</span></div>
+                                <div class="stage" data-stage="objects"><i class="bi bi-circle"></i><span>Objects &amp; boxes</span></div>
+                                <div class="stage" data-stage="ocr"><i class="bi bi-circle"></i><span>Text (OCR)</span></div>
+                                <div class="stage" data-stage="analysis"><i class="bi bi-circle"></i><span>Colors &amp; layout</span></div>
+                                <div class="stage" data-stage="saving"><i class="bi bi-circle"></i><span>Saving report</span></div>
                             </div>
-                            <div id="retry-container" class="mt-3" style="display: none;">
-                                <button type="button" class="btn btn-warning" id="retry-btn">
+                            <div id="retry-container" class="mt-3 text-center" style="display: none;">
+                                <button type="button" class="btn btn-warning btn-sm px-4" id="retry-btn">
                                     <i class="bi bi-arrow-clockwise"></i> Retry Analysis
                                 </button>
                             </div>
                         </div>
                     </form>
                 </div>
-                
-                <!-- Tips Section -->
-                <div class="tips-section">
-                    <h4><i class="bi bi-lightbulb"></i> Tips for Better Results</h4>
-                    <div class="tips-grid">
-                        <div class="tip-card">
-                            <i class="bi bi-image"></i>
-                            <span>High resolution images produce better captions</span>
-                        </div>
-                        <div class="tip-card">
-                            <i class="bi bi-text-center"></i>
-                            <span>Images with text will be extracted via OCR</span>
-                        </div>
-                        <div class="tip-card">
-                            <i class="bi bi-people"></i>
-                            <span>Multiple objects enable relationship analysis</span>
-                        </div>
-                        <div class="tip-card">
-                            <i class="bi bi-sun"></i>
-                            <span>Well-lit images improve detection accuracy</span>
-                        </div>
-                    </div>
+
+                <!-- Compact Tips Strip -->
+                <div class="tips-strip">
+                    <div class="tip-pill"><i class="bi bi-aspect-ratio"></i> Sharp, high-res photos</div>
+                    <div class="tip-pill"><i class="bi bi-sun"></i> Clear lighting</div>
+                    <div class="tip-pill"><i class="bi bi-chat-quote"></i> Auto OCR text reading</div>
+                    <div class="tip-pill"><i class="bi bi-bounding-box"></i> Multi-object detection</div>
                 </div>
             </div>
         </div>

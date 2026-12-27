@@ -55,9 +55,9 @@ def _get_gemini_model() -> str:
     try:
         from django.conf import settings
         cfg = getattr(settings, 'AI_CONFIG', {}) or {}
-        return cfg.get('gemini_model', 'gemini-2.5-flash')
+        return cfg.get('gemini_model', 'gemini-3.5-flash-lite')
     except Exception:
-        return 'gemini-2.5-flash'
+        return os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash-lite')
 
 
 def _image_to_jpeg_base64(image: Image.Image, max_side: int = 1024, quality: int = 85) -> str:
@@ -114,9 +114,17 @@ class GeminiVisionAnalyzer:
     """Fast cloud vision analyzer powered by the Gemini generateContent REST API."""
 
     API_URL_TEMPLATE = 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
-    FALLBACK_MODELS = ('gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite')
+    MODELS_LIST_URL = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100'
+    FALLBACK_MODELS = (
+        'gemini-3.5-flash-lite',
+        'gemini-3.5-flash',
+        'gemini-3.0-flash',
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+    )
+    _discovered_models: list[str] | None = None
 
-    def __init__(self, api_key: str | None = None, model: str | None = None, timeout: int = 25):
+    def __init__(self, api_key: str | None = None, model: str | None = None, timeout: int = 30):
         self.api_key = api_key if api_key is not None else get_gemini_api_key()
         self.model = model or _get_gemini_model()
         self.timeout = timeout
@@ -126,11 +134,48 @@ class GeminiVisionAnalyzer:
     def is_available(self) -> bool:
         return bool(self.api_key)
 
+    def _discover_flash_models(self) -> list[str]:
+        """Auto-discover active Flash models supporting generateContent for this API key."""
+        if not self.api_key:
+            return []
+        try:
+            req = urllib.request.Request(
+                self.MODELS_LIST_URL,
+                headers={'x-goog-api-key': self.api_key},
+                method='GET',
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                payload = json.loads(resp.read().decode('utf-8'))
+            found = []
+            for item in payload.get('models', []):
+                name = str(item.get('name', '')).removeprefix('models/')
+                methods = item.get('supportedGenerationMethods') or []
+                if 'generateContent' not in methods:
+                    continue
+                lower = name.lower()
+                if 'flash' in lower and 'tts' not in lower and 'embedding' not in lower and 'image' not in lower and 'audio' not in lower:
+                    found.append(name)
+            # Prefer newest/lite flash models first
+            found.sort(key=lambda m: (
+                0 if 'flash-lite' in m or 'flash' in m else 1,
+                -int(''.join(c for c in m.split('.')[0] if c.isdigit()) or '0'),
+                m,
+            ))
+            GeminiVisionAnalyzer._discovered_models = found[:6]
+            return GeminiVisionAnalyzer._discovered_models
+        except Exception as exc:
+            logger.warning("Gemini model discovery skipped: %s", exc)
+            return []
+
     def _model_candidates(self) -> list[str]:
         ordered = [self.model]
         for candidate in self.FALLBACK_MODELS:
             if candidate not in ordered:
                 ordered.append(candidate)
+        if GeminiVisionAnalyzer._discovered_models:
+            for candidate in GeminiVisionAnalyzer._discovered_models:
+                if candidate not in ordered:
+                    ordered.append(candidate)
         return ordered
 
     def analyze(self, image: Image.Image) -> dict | None:
@@ -171,7 +216,18 @@ class GeminiVisionAnalyzer:
         }
         body_bytes = json.dumps(payload).encode('utf-8')
 
-        for model_name in self._model_candidates():
+        candidates = self._model_candidates()
+        tried: set[str] = set()
+        did_discover = False
+
+        idx = 0
+        while idx < len(candidates):
+            model_name = candidates[idx]
+            idx += 1
+            if model_name in tried:
+                continue
+            tried.add(model_name)
+
             url = self.API_URL_TEMPLATE.format(model=model_name)
             req = urllib.request.Request(
                 url,
@@ -186,13 +242,13 @@ class GeminiVisionAnalyzer:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                     raw = json.loads(resp.read().decode('utf-8'))
 
-                candidates = raw.get('candidates') or []
-                if not candidates:
+                res_candidates = raw.get('candidates') or []
+                if not res_candidates:
                     self.last_error = f'Gemini ({model_name}) returned no candidates.'
                     logger.warning(self.last_error)
                     continue
 
-                parts = candidates[0].get('content', {}).get('parts') or []
+                parts = res_candidates[0].get('content', {}).get('parts') or []
                 text = ''.join(p.get('text', '') for p in parts).strip()
                 if not text:
                     self.last_error = f'Gemini ({model_name}) returned empty output.'
@@ -218,8 +274,13 @@ class GeminiVisionAnalyzer:
                 detail = _extract_error_message(exc.read() if hasattr(exc, 'read') else b'')
                 self.last_error = f'Gemini HTTP {exc.code} ({model_name}): {detail}'
                 logger.warning(self.last_error)
-                # Try next model on 404 (model unavailable for key) or 429 (quota on specific model)
                 if exc.code in (404, 429, 503):
+                    # If preferred models all 404, auto-discover active models from Google's API once
+                    if exc.code == 404 and not did_discover and idx >= len(candidates):
+                        did_discover = True
+                        for m in self._discover_flash_models():
+                            if m not in tried:
+                                candidates.append(m)
                     continue
                 return None
             except Exception as exc:
