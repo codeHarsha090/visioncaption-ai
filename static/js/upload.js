@@ -27,21 +27,32 @@ function initUpload() {
     }
     if (cameraBtn && cameraInput) {
         cameraBtn.addEventListener('click', function() {
-            cameraInput.click();
+            const modalEl = document.getElementById('cameraModal');
+            const canUseLiveCamera = !!(
+                modalEl &&
+                window.bootstrap &&
+                navigator.mediaDevices &&
+                navigator.mediaDevices.getUserMedia
+            );
+            if (canUseLiveCamera) {
+                openLiveCamera(modalEl, imageInput, uploadForm, submitBtn);
+            } else {
+                cameraInput.click();
+            }
         });
         cameraInput.addEventListener('change', function() {
             if (this.files && this.files.length > 0) {
-                try {
-                    const dt = new DataTransfer();
-                    dt.items.add(this.files[0]);
-                    imageInput.files = dt.files;
-                } catch (err) {
-                    console.warn('DataTransfer fallback:', err);
-                }
+                assignFileToInput(imageInput, this.files[0]);
                 handleFiles(this.files);
+                // Auto-start analysis cleanly after native mobile camera capture
+                if (uploadForm) {
+                    uploadForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
             }
         });
     }
+
+    initCameraModalControls(imageInput, cameraInput, uploadForm);
 
     // Resume polling if the server returned an in-progress status_url (e.g., from Retry/POST)
     if (uploadForm && uploadForm.dataset.statusUrl) {
@@ -381,4 +392,186 @@ function showNotification(message, type = 'info') {
     setTimeout(function() {
         alertDiv.remove();
     }, 6000);
+}
+
+// ========================================
+// Live In-App Camera (Front/Back + Webcam)
+// ========================================
+let _cameraStream = null;
+let _cameraFacing = 'environment'; // 'environment' (back) | 'user' (front)
+let _capturedBlob = null;
+let _cameraModalInstance = null;
+
+function assignFileToInput(inputEl, file) {
+    if (!inputEl || !file) return;
+    try {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        inputEl.files = dt.files;
+    } catch (err) {
+        console.warn('DataTransfer fallback:', err);
+    }
+}
+
+function stopCameraStream() {
+    if (_cameraStream) {
+        _cameraStream.getTracks().forEach(track => track.stop());
+        _cameraStream = null;
+    }
+    const video = document.getElementById('camera-video');
+    if (video) video.srcObject = null;
+}
+
+async function startCameraStream(facingMode) {
+    stopCameraStream();
+    const video = document.getElementById('camera-video');
+    const preview = document.getElementById('camera-shot-preview');
+    const liveControls = document.getElementById('camera-live-controls');
+    const reviewControls = document.getElementById('camera-review-controls');
+    const errMsg = document.getElementById('camera-error-msg');
+    const modeLabel = document.getElementById('camera-mode-label');
+
+    if (errMsg) { errMsg.textContent = ''; errMsg.classList.add('d-none'); }
+    if (preview) { preview.src = ''; preview.classList.add('d-none'); }
+    if (video) video.classList.remove('d-none');
+    if (liveControls) liveControls.classList.remove('d-none');
+    if (reviewControls) reviewControls.classList.add('d-none');
+    _capturedBlob = null;
+
+    const tryConstraints = [
+        { video: { facingMode: { exact: facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false },
+        { video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false },
+        { video: true, audio: false },
+    ];
+
+    let stream = null;
+    let lastErr = null;
+    for (const constraints of tryConstraints) {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+            break;
+        } catch (err) {
+            lastErr = err;
+        }
+    }
+
+    if (!stream) {
+        if (errMsg) {
+            errMsg.textContent = (lastErr && lastErr.name === 'NotAllowedError')
+                ? 'Camera permission denied. Allow camera access or tap "Native" to use your phone camera app.'
+                : 'Could not open live camera on this device. Tap "Native" to pick/capture a photo.';
+            errMsg.classList.remove('d-none');
+        }
+        return false;
+    }
+
+    _cameraStream = stream;
+    const activeTrack = stream.getVideoTracks()[0];
+    const settings = (activeTrack && activeTrack.getSettings) ? activeTrack.getSettings() : {};
+    const actualFacing = settings.facingMode || facingMode;
+    _cameraFacing = (actualFacing === 'user') ? 'user' : 'environment';
+
+    if (video) {
+        video.srcObject = stream;
+        video.classList.toggle('is-mirrored', _cameraFacing === 'user');
+    }
+    if (modeLabel) {
+        modeLabel.textContent = _cameraFacing === 'user' ? 'Front Camera' : 'Back Camera';
+    }
+    return true;
+}
+
+function openLiveCamera(modalEl) {
+    _cameraModalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+    _cameraModalInstance.show();
+    startCameraStream(_cameraFacing);
+}
+
+function initCameraModalControls(imageInput, cameraInput, uploadForm) {
+    const modalEl = document.getElementById('cameraModal');
+    const switchBtn = document.getElementById('camera-switch-btn');
+    const captureBtn = document.getElementById('camera-capture-btn');
+    const retakeBtn = document.getElementById('camera-retake-btn');
+    const useAnalyzeBtn = document.getElementById('camera-use-analyze-btn');
+    const nativeBtn = document.getElementById('camera-native-fallback-btn');
+
+    if (!modalEl) return;
+
+    modalEl.addEventListener('hidden.bs.modal', function() {
+        stopCameraStream();
+        _capturedBlob = null;
+    });
+
+    if (switchBtn) {
+        switchBtn.addEventListener('click', function() {
+            const nextFacing = _cameraFacing === 'environment' ? 'user' : 'environment';
+            _cameraFacing = nextFacing;
+            startCameraStream(nextFacing);
+        });
+    }
+
+    if (nativeBtn && cameraInput) {
+        nativeBtn.addEventListener('click', function() {
+            stopCameraStream();
+            if (_cameraModalInstance) _cameraModalInstance.hide();
+            cameraInput.click();
+        });
+    }
+
+    if (captureBtn) {
+        captureBtn.addEventListener('click', function() {
+            const video = document.getElementById('camera-video');
+            const canvas = document.getElementById('camera-canvas');
+            const preview = document.getElementById('camera-shot-preview');
+            const liveControls = document.getElementById('camera-live-controls');
+            const reviewControls = document.getElementById('camera-review-controls');
+
+            if (!video || !canvas || !video.videoWidth || !video.videoHeight) return;
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            if (_cameraFacing === 'user') {
+                // Save front-camera photos naturally matching the mirrored preview
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            canvas.toBlob(function(blob) {
+                if (!blob) return;
+                _capturedBlob = blob;
+                if (preview) {
+                    preview.src = canvas.toDataURL('image/jpeg', 0.9);
+                    preview.classList.remove('d-none');
+                }
+                video.classList.add('d-none');
+                if (liveControls) liveControls.classList.add('d-none');
+                if (reviewControls) reviewControls.classList.remove('d-none');
+                stopCameraStream();
+            }, 'image/jpeg', 0.9);
+        });
+    }
+
+    if (retakeBtn) {
+        retakeBtn.addEventListener('click', function() {
+            startCameraStream(_cameraFacing);
+        });
+    }
+
+    if (useAnalyzeBtn) {
+        useAnalyzeBtn.addEventListener('click', function() {
+            if (!_capturedBlob || !imageInput) return;
+            const fileName = `camera_${_cameraFacing}_${Date.now()}.jpg`;
+            const file = new File([_capturedBlob], fileName, { type: 'image/jpeg' });
+            assignFileToInput(imageInput, file);
+            handleFiles([file]);
+            if (_cameraModalInstance) _cameraModalInstance.hide();
+            stopCameraStream();
+            _capturedBlob = null;
+            if (uploadForm) {
+                uploadForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            }
+        });
+    }
 }
