@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Offline - VisionCaption AI{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 text-center">
+            <div class="card p-4">
+                <i class="bi bi-wifi-off" style="font-size: 3.5rem; color: var(--color-cyan);"></i>
+                <h2 class="mt-3">You're Offline</h2>
+                <p style="color: var(--color-slate);">
+                    VisionCaption AI needs a network connection to upload and analyze new images.
+                    Check your internet connection and try again.
+                </p>
+                <div class="d-flex justify-content-center gap-2 mt-2">
+                    <button type="button" class="btn btn-primary" onclick="window.location.reload()">
+                        <i class="bi bi-arrow-clockwise"></i> Retry
+                    </button>
+                    <a href="{% url 'captioning:dashboard' %}" class="btn btn-outline-light">
+                        <i class="bi bi-house"></i> Home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

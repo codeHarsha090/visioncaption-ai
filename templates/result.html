@@ -1,0 +1,1195 @@
+{% extends "base.html" %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Analysis Result - VisionCaption AI{% endblock %}
+
+{% block extra_css %}
+<style>
+    .result-container {
+        padding: 2rem 0;
+        background: linear-gradient(180deg, var(--color-midnight) 0%, #0a1525 100%);
+        min-height: 100vh;
+    }
+
+    .result-header {
+        background: linear-gradient(135deg, rgba(18, 215, 255, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+        border: 1px solid rgba(18, 215, 255, 0.3);
+        border-radius: 16px;
+        padding: 1.75rem 2rem;
+        margin-bottom: 1.75rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .result-header::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--color-cyan), var(--color-violet), var(--color-mint));
+    }
+
+    .result-title {
+        font-size: 2rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--color-cyan), var(--color-violet));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 0.25rem;
+    }
+
+    .result-subtitle { color: var(--color-slate); margin-bottom: 0; font-size: 0.95rem; }
+
+    .premium-card {
+        background: rgba(22, 32, 53, 0.85);
+        border: 1px solid rgba(139, 92, 246, 0.3);
+        border-radius: 16px;
+        padding: 1.4rem;
+        margin-bottom: 1.4rem;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .premium-card:hover {
+        border-color: rgba(18, 215, 255, 0.45);
+        box-shadow: 0 0 24px rgba(18, 215, 255, 0.12);
+    }
+
+    .card-header-custom {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.7rem;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .card-header-custom .card-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0;
+    }
+
+    .card-header-custom .card-title i { color: var(--color-cyan); }
+
+    .glow-badge {
+        background: linear-gradient(135deg, var(--color-cyan), var(--color-violet));
+        color: var(--color-midnight);
+        padding: 0.22rem 0.7rem;
+        border-radius: 20px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+
+    .glow-badge-success, .glow-badge-high {
+        background: linear-gradient(135deg, var(--color-mint), #10b981);
+        color: var(--color-midnight);
+    }
+
+    .glow-badge-warning, .glow-badge-medium {
+        background: linear-gradient(135deg, #fbbf24, #f59e0b);
+        color: var(--color-midnight);
+    }
+
+    .glow-badge-low, .glow-badge-danger {
+        background: linear-gradient(135deg, #f87171, #ef4444);
+        color: #fff;
+    }
+
+    .glow-badge-info {
+        background: linear-gradient(135deg, var(--color-cyan), #0ea5e9);
+        color: var(--color-midnight);
+    }
+
+    /* Image card + bounding box overlay */
+    .image-card {
+        background: #0f1a2e;
+        border: 1px solid rgba(139, 92, 246, 0.35);
+        border-radius: 14px;
+        padding: 0.9rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .image-bbox-wrapper {
+        position: relative;
+        width: 100%;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #081120;
+    }
+
+    .image-bbox-wrapper img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 10px;
+    }
+
+    .bbox-svg-overlay {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    .image-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.85rem;
+        margin-top: 0.85rem;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .meta-items-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.85rem;
+    }
+
+    .meta-item {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        color: var(--color-slate);
+        font-size: 0.82rem;
+    }
+
+    .meta-item i { color: var(--color-cyan); }
+
+    /* Quick stats */
+    .quick-stats-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.65rem;
+        margin-bottom: 1.4rem;
+    }
+
+    .quick-stat-item {
+        background: rgba(139, 92, 246, 0.1);
+        border: 1px solid rgba(139, 92, 246, 0.25);
+        border-radius: 12px;
+        padding: 0.7rem 0.5rem;
+        text-align: center;
+    }
+
+    .quick-stat-item .stat-value { font-size: 1.15rem; font-weight: 700; color: var(--color-cyan); }
+    .quick-stat-item .stat-label { font-size: 0.68rem; color: var(--color-slate); text-transform: uppercase; margin-top: 0.15rem; }
+
+    /* Confidence meters */
+    .confidence-meter { margin-bottom: 0.85rem; }
+    .meter-header { display: flex; justify-content: space-between; margin-bottom: 0.35rem; font-size: 0.84rem; }
+    .meter-label { color: var(--color-slate); }
+    .meter-value { color: var(--color-cyan); font-weight: 600; }
+    .meter-track { background: rgba(148, 163, 184, 0.2); border-radius: 10px; height: 8px; overflow: hidden; }
+    .meter-fill { height: 100%; border-radius: 10px; background: linear-gradient(90deg, var(--color-cyan), var(--color-violet)); transition: width 0.5s ease; }
+
+    /* Caption */
+    .caption-highlight {
+        background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(18, 215, 255, 0.16));
+        border: 1px solid rgba(18, 215, 255, 0.35);
+        border-radius: 12px;
+        padding: 1.25rem 1.4rem;
+        font-size: 1.15rem;
+        line-height: 1.65;
+        color: #fff;
+        font-weight: 500;
+    }
+
+    .detailed-caption {
+        background: rgba(148, 163, 184, 0.08);
+        border-left: 3px solid var(--color-violet);
+        padding: 0.9rem 1.1rem;
+        border-radius: 0 8px 8px 0;
+        color: #e2e8f0;
+        font-size: 0.95rem;
+        line-height: 1.65;
+    }
+
+    .deep-description-box {
+        background: linear-gradient(135deg, rgba(139, 92, 246, 0.12), rgba(18, 215, 255, 0.12));
+        border: 1px solid rgba(139, 92, 246, 0.35);
+        border-radius: 12px;
+        padding: 1.1rem;
+        color: #e2e8f0;
+        font-size: 0.93rem;
+        line-height: 1.7;
+    }
+
+    /* Color palette */
+    .color-palette-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+        gap: 0.7rem;
+    }
+
+    .color-swatch-card {
+        background: rgba(8, 17, 32, 0.6);
+        border: 1px solid rgba(139, 92, 246, 0.22);
+        border-radius: 10px;
+        padding: 0.6rem;
+        text-align: center;
+    }
+
+    .color-swatch { height: 42px; border-radius: 7px; margin-bottom: 0.5rem; border: 1px solid rgba(255, 255, 255, 0.12); }
+    .color-name { display: block; font-weight: 600; color: #fff; font-size: 0.78rem; }
+    .color-hex { display: block; font-family: monospace; color: var(--color-slate); font-size: 0.72rem; margin: 0.15rem 0 0.35rem; }
+    .color-bar { height: 5px; background: rgba(148, 163, 184, 0.2); border-radius: 3px; overflow: hidden; margin-bottom: 0.2rem; }
+    .color-bar-fill { height: 100%; background: linear-gradient(90deg, var(--color-cyan), var(--color-violet)); }
+    .color-percent { font-size: 0.72rem; color: var(--color-cyan); font-weight: 600; }
+
+    /* Theme / Mood / Chips */
+    .theme-badge {
+        background: rgba(139, 92, 246, 0.2);
+        border: 1px solid rgba(139, 92, 246, 0.45);
+        border-radius: 8px;
+        padding: 0.4rem 0.8rem;
+        font-size: 0.88rem;
+        color: #ddd6fe;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin: 0 0.4rem 0.5rem 0;
+    }
+
+    .mood-indicator {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        padding: 0.6rem 0.85rem;
+        background: rgba(251, 191, 36, 0.08);
+        border: 1px solid rgba(251, 191, 36, 0.28);
+        border-radius: 8px;
+        margin-bottom: 0.45rem;
+        font-size: 0.88rem;
+    }
+
+    .mood-indicator i { color: #fbbf24; }
+    .mood-label { color: var(--color-slate); }
+    .mood-value { color: #fbbf24; font-weight: 600; }
+
+    .scene-type-badge {
+        background: linear-gradient(135deg, var(--color-violet), var(--color-cyan));
+        color: var(--color-midnight);
+        padding: 0.35rem 0.8rem;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 0.85rem;
+    }
+
+    /* Objects */
+    .object-item {
+        background: rgba(139, 92, 246, 0.1);
+        border: 1px solid rgba(139, 92, 246, 0.28);
+        border-radius: 8px;
+        padding: 0.6rem 0.9rem;
+        margin-bottom: 0.45rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .object-name { font-weight: 600; color: #fff; text-transform: capitalize; }
+    .object-confidence { background: rgba(18, 215, 255, 0.18); color: var(--color-cyan); padding: 0.18rem 0.5rem; border-radius: 5px; font-size: 0.78rem; font-weight: 600; }
+
+    /* Tags */
+    .activity-tag, .spatial-tag, .composition-badge {
+        border-radius: 8px;
+        padding: 0.35rem 0.7rem;
+        font-size: 0.82rem;
+        display: inline-block;
+        margin: 0 0.4rem 0.45rem 0;
+    }
+    .activity-tag { background: rgba(18, 215, 255, 0.14); border: 1px solid rgba(18, 215, 255, 0.32); color: var(--color-cyan); }
+    .spatial-tag { background: rgba(124, 255, 178, 0.12); border: 1px solid rgba(124, 255, 178, 0.3); color: var(--color-mint); }
+    .spatial-tag strong { color: #fff; }
+    .composition-badge { background: rgba(124, 255, 178, 0.12); border: 1px solid rgba(124, 255, 178, 0.3); color: var(--color-mint); }
+
+    /* OCR */
+    .ocr-box {
+        background: rgba(124, 255, 178, 0.08);
+        border: 1px solid rgba(124, 255, 178, 0.32);
+        border-radius: 10px;
+        padding: 1rem;
+        font-family: 'Courier New', monospace;
+        color: var(--color-mint);
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    /* Warnings */
+    .warning-card {
+        background: rgba(245, 158, 11, 0.1);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        border-radius: 10px;
+        padding: 0.7rem 0.9rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        font-size: 0.86rem;
+        color: #fde68a;
+    }
+
+    /* Blueprint 8 zones */
+    .blueprint-section {
+        background: rgba(8, 17, 32, 0.45);
+        border-radius: 10px;
+        padding: 0.85rem;
+        border: 1px solid rgba(18, 215, 255, 0.15);
+        margin-bottom: 0.85rem;
+    }
+    .blueprint-section-title { font-size: 0.78rem; font-weight: 700; color: var(--color-cyan); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 0.7rem; }
+    .zone-cards-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+    .zone-cards-row.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .zone-card { background: rgba(22, 32, 53, 0.85); border: 1px solid rgba(139, 92, 246, 0.25); border-radius: 9px; padding: 0.65rem; }
+    .zone-name { font-weight: 600; font-size: 0.8rem; color: #fff; }
+    .zone-description { font-size: 0.73rem; color: var(--color-slate); line-height: 1.4; margin: 0.3rem 0; }
+    .zone-density { font-size: 0.7rem; color: var(--color-mint); font-family: monospace; }
+    .zone-object-tag { background: rgba(18, 215, 255, 0.14); color: var(--color-cyan); padding: 0.1rem 0.38rem; border-radius: 4px; font-size: 0.66rem; display: inline-block; margin: 0.15rem 0.15rem 0 0; }
+
+    /* Dimensions & Complexity */
+    .dimensional-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
+    .dimensional-stat { background: rgba(8, 17, 32, 0.45); border: 1px solid rgba(18, 215, 255, 0.2); border-radius: 10px; padding: 0.75rem; text-align: center; }
+    .dim-value { font-size: 1.05rem; font-weight: 700; color: var(--color-cyan); }
+    .dim-label { font-size: 0.72rem; color: var(--color-slate); }
+
+    .complexity-bar { height: 10px; background: rgba(148, 163, 184, 0.2); border-radius: 6px; overflow: hidden; }
+    .complexity-fill { height: 100%; border-radius: 6px; }
+    .complexity-fill.simple { background: linear-gradient(90deg, #10b981, #34d399); }
+    .complexity-fill.moderate { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .complexity-fill.complex { background: linear-gradient(90deg, #ef4444, #f87171); }
+
+    .clarity-score-display { text-align: center; padding: 0.5rem 0 0.9rem; }
+    .clarity-score-display .score-number {
+        font-size: 2.5rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--color-cyan), var(--color-mint));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        line-height: 1.1;
+    }
+
+    .kv-row { display: flex; justify-content: space-between; font-size: 0.84rem; padding: 0.3rem 0; border-bottom: 1px solid rgba(148, 163, 184, 0.1); }
+    .kv-row:last-child { border-bottom: none; }
+    .kv-key { color: var(--color-slate); }
+    .kv-val { color: #e2e8f0; font-weight: 600; text-align: right; }
+
+    .empty-state { text-align: center; padding: 1.25rem; color: var(--color-slate); font-size: 0.9rem; }
+    .empty-state i { font-size: 2rem; opacity: 0.35; display: block; margin-bottom: 0.4rem; }
+
+    @media (max-width: 768px) {
+        .zone-cards-row, .zone-cards-row.cols-2 { grid-template-columns: 1fr; }
+        .quick-stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="result-container">
+    <div class="container">
+        <!-- Header -->
+        <div class="result-header">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-6">
+                    <h1 class="result-title">Analysis Result</h1>
+                    <p class="result-subtitle">
+                        {{ upload.original_name }}
+                        {% if analysis.metadata_analysis.analysis_engine %}
+                        <span class="badge bg-info text-dark ms-2" style="font-size:0.7rem; vertical-align:middle;">
+                            <i class="bi bi-cpu"></i> {{ analysis.metadata_analysis.analysis_engine }}
+                        </span>
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="col-lg-6 text-lg-end">
+                    <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
+                        <form method="POST" action="{% url 'captioning:reanalyze' upload.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-info btn-sm">
+                                <i class="bi bi-arrow-clockwise"></i> Re-analyze
+                            </button>
+                        </form>
+                        <a href="{% url 'captioning:references' upload.id %}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-bookmark"></i> References
+                        </a>
+                        <a href="{% url 'captioning:export_json' upload.id %}" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-filetype-json"></i> JSON
+                        </a>
+                        <a href="{% url 'captioning:export_pdf' upload.id %}" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-file-earmark-pdf"></i> PDF
+                        </a>
+                        <button type="button" class="btn btn-outline-light btn-sm" id="share-result-btn">
+                            <i class="bi bi-share"></i> Share
+                        </button>
+                        <a href="{% url 'captioning:upload' %}" class="btn btn-primary btn-sm">
+                            <i class="bi bi-upload"></i> New Image
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Left Column -->
+            <div class="col-lg-5 mb-4 mb-lg-0">
+                <!-- Image + Interactive Bounding Boxes -->
+                <div class="image-card">
+                    <div class="image-bbox-wrapper">
+                        <img id="analyzed-image" src="{{ upload.image.url }}" alt="{{ upload.original_name }}">
+                        {% if detected_objects %}
+                        <svg id="bbox-overlay" class="bbox-svg-overlay"
+                             viewBox="0 0 {{ upload.width }} {{ upload.height }}"
+                             preserveAspectRatio="none"></svg>
+                        {% endif %}
+                    </div>
+                    <div class="image-meta">
+                        <div class="meta-items-group">
+                            <div class="meta-item"><i class="bi bi-arrows-angle-expand"></i><span>{{ upload.width }}×{{ upload.height }}</span></div>
+                            <div class="meta-item"><i class="bi bi-card-heading"></i><span>{{ upload.mime_type }}</span></div>
+                            <div class="meta-item"><i class="bi bi-hdd"></i><span>{{ upload.file_size|filesizeformat }}</span></div>
+                        </div>
+                        {% if detected_objects %}
+                        <button type="button" class="btn btn-sm btn-outline-info" id="toggle-boxes-btn">
+                            <i class="bi bi-bounding-box"></i> Hide Boxes
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="quick-stats-grid">
+                    <div class="quick-stat-item">
+                        <div class="stat-value">{{ analysis.confidence_score|percentage|floatformat:0 }}%</div>
+                        <div class="stat-label">Confidence</div>
+                    </div>
+                    <div class="quick-stat-item">
+                        <div class="stat-value">{{ analysis.object_count }}</div>
+                        <div class="stat-label">Objects</div>
+                    </div>
+                    <div class="quick-stat-item">
+                        <div class="stat-value">{{ analysis.megapixels|floatformat:1 }}</div>
+                        <div class="stat-label">MP</div>
+                    </div>
+                    <div class="quick-stat-item">
+                        <div class="stat-value">{{ analysis.processing_time|floatformat:1 }}s</div>
+                        <div class="stat-label">Time</div>
+                    </div>
+                </div>
+
+                <!-- Overall Reliability -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-shield-check"></i> Confidence Breakdown</h3>
+                        <span class="glow-badge glow-badge-{{ analysis.clarity_label }}">{{ analysis.confidence_score|percentage|floatformat:0 }}%</span>
+                    </div>
+                    <div class="confidence-meter">
+                        <div class="meter-header">
+                            <span class="meter-label">Overall Reliability</span>
+                            <span class="meter-value">{{ analysis.confidence_score|percentage|floatformat:0 }}%</span>
+                        </div>
+                        <div class="meter-track"><div class="meter-fill" style="width: {{ analysis.confidence_score|percentage|floatformat:0 }}%"></div></div>
+                    </div>
+                    <div class="confidence-meter">
+                        <div class="meter-header">
+                            <span class="meter-label">Caption Confidence</span>
+                            <span class="meter-value">{{ analysis.caption_confidence|percentage|floatformat:0 }}%</span>
+                        </div>
+                        <div class="meter-track"><div class="meter-fill" style="width: {{ analysis.caption_confidence|percentage|floatformat:0 }}%"></div></div>
+                    </div>
+                    <div class="confidence-meter">
+                        <div class="meter-header">
+                            <span class="meter-label">Object Detection</span>
+                            <span class="meter-value">{{ analysis.detection_confidence|percentage|floatformat:0 }}%</span>
+                        </div>
+                        <div class="meter-track"><div class="meter-fill" style="width: {{ analysis.detection_confidence|percentage|floatformat:0 }}%"></div></div>
+                    </div>
+                    {% if analysis.ocr_text %}
+                    <div class="confidence-meter mb-0">
+                        <div class="meter-header">
+                            <span class="meter-label">OCR Confidence</span>
+                            <span class="meter-value">{{ analysis.ocr_confidence|percentage|floatformat:0 }}%</span>
+                        </div>
+                        <div class="meter-track"><div class="meter-fill" style="width: {{ analysis.ocr_confidence|percentage|floatformat:0 }}%"></div></div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Theme & Mood -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-stars"></i> Theme, Mood &amp; Style</h3>
+                    </div>
+                    <div>
+                        {% if analysis.primary_theme %}
+                        <span class="theme-badge"><i class="bi bi-tag"></i> {{ analysis.primary_theme|title }}</span>
+                        {% endif %}
+                        {% for st in analysis.theme_analysis.secondary_themes %}
+                        <span class="theme-badge" style="opacity: 0.78;">{{ st|title }}</span>
+                        {% endfor %}
+                    </div>
+                    {% if analysis.theme_analysis.primary_description %}
+                    <p class="small mb-2" style="color: var(--color-slate);">{{ analysis.theme_analysis.primary_description }}</p>
+                    {% endif %}
+                    {% if analysis.mood %}
+                    <div class="mood-indicator">
+                        <i class="bi bi-emoji-smile"></i>
+                        <div><span class="mood-label">Mood:</span> <span class="mood-value">{{ analysis.mood }}</span></div>
+                    </div>
+                    {% endif %}
+                    {% if analysis.visual_style %}
+                    <div class="mood-indicator" style="background: rgba(139, 92, 246, 0.1); border-color: rgba(139, 92, 246, 0.3);">
+                        <i class="bi bi-brush" style="color: var(--color-violet);"></i>
+                        <div><span class="mood-label">Style:</span> <span class="mood-value" style="color: #c4b5fd;">{{ analysis.visual_style }}</span></div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Color Analysis -->
+                {% if color_palette %}
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-palette2"></i> Color Analysis</h3>
+                        <span class="glow-badge">{{ color_palette|length }} Colors</span>
+                    </div>
+                    <div class="kv-row">
+                        <span class="kv-key">Harmony</span>
+                        <span class="kv-val">{{ analysis.color_harmony|default:"N/A" }}</span>
+                    </div>
+                    <div class="kv-row">
+                        <span class="kv-key">Temperature</span>
+                        <span class="kv-val">
+                            {{ analysis.color_temperature|default:"N/A" }}
+                            {% if analysis.color_analysis.temperature %}
+                            ({{ analysis.color_analysis.temperature.warm_percentage }}%W / {{ analysis.color_analysis.temperature.cool_percentage }}%C)
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="kv-row mb-3">
+                        <span class="kv-key">Vibrancy</span>
+                        <span class="kv-val">
+                            {{ analysis.vibrancy_score|floatformat:1 }}/100
+                            {% if analysis.color_analysis.vibrancy_score.level %}({{ analysis.color_analysis.vibrancy_score.level }}){% endif %}
+                        </span>
+                    </div>
+
+                    <div class="color-palette-grid">
+                        {% for color in color_palette %}
+                        <div class="color-swatch-card">
+                            <div class="color-swatch" style="background-color: {% firstof color.hex_code '#808080' %}"></div>
+                            <span class="color-name">{{ color.color_name|default:"Unknown" }}</span>
+                            <span class="color-hex">{{ color.hex_code|default:"#808080" }}</span>
+                            <div class="color-bar">
+                                <div class="color-bar-fill" style="width: {{ color.percentage|default:0|floatformat:0 }}%"></div>
+                            </div>
+                            <span class="color-percent">{{ color.percentage|default:0|floatformat:1 }}%</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if analysis.color_analysis.psychology.effects %}
+                    <div class="mt-3 pt-2" style="border-top: 1px solid rgba(148,163,184,0.15);">
+                        <div class="small fw-semibold mb-1" style="color: var(--color-mint);">Color Psychology</div>
+                        {% for eff in analysis.color_analysis.psychology.effects %}
+                        <div class="small" style="color: var(--color-slate);">
+                            <strong style="color:#fff;">{{ eff.color }}:</strong> {{ eff.meaning }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Dimensional Analysis -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-rulers"></i> Dimensions</h3>
+                        <span class="glow-badge glow-badge-info">{{ analysis.resolution_category|default:"SD" }}</span>
+                    </div>
+                    <div class="dimensional-grid">
+                        <div class="dimensional-stat">
+                            <div class="dim-value">{{ upload.width }}×{{ upload.height }}</div>
+                            <div class="dim-label">Resolution</div>
+                        </div>
+                        <div class="dimensional-stat">
+                            <div class="dim-value">{{ analysis.aspect_ratio|default:"-" }}</div>
+                            <div class="dim-label">Aspect Ratio</div>
+                        </div>
+                        <div class="dimensional-stat">
+                            <div class="dim-value">{{ analysis.megapixels|floatformat:2 }}</div>
+                            <div class="dim-label">Megapixels</div>
+                        </div>
+                        <div class="dimensional-stat">
+                            <div class="dim-value">{{ analysis.orientation|default:"-"|title }}</div>
+                            <div class="dim-label">Orientation</div>
+                        </div>
+                    </div>
+                    {% if analysis.print_size_300dpi %}
+                    <div class="kv-row mt-2">
+                        <span class="kv-key">Est. Print (300 DPI)</span>
+                        <span class="kv-val">{{ analysis.print_size_300dpi }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Complexity Analysis -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-speedometer2"></i> Complexity Analysis</h3>
+                        <span class="glow-badge">{{ analysis.complexity_analysis.overall_complexity|default:"Standard" }}</span>
+                    </div>
+                    {% with pct=analysis.complexity_score|percentage %}
+                    <div class="complexity-bar mb-2">
+                        <div class="complexity-fill {% if pct < 34 %}simple{% elif pct < 67 %}moderate{% else %}complex{% endif %}"
+                             style="width: {{ pct|floatformat:0 }}%"></div>
+                    </div>
+                    <div class="kv-row">
+                        <span class="kv-key">Complexity Score</span>
+                        <span class="kv-val">{{ pct|floatformat:0 }}%</span>
+                    </div>
+                    {% endwith %}
+                    {% if analysis.complexity_analysis.object_analysis %}
+                    <div class="kv-row">
+                        <span class="kv-key">Object Complexity</span>
+                        <span class="kv-val">{{ analysis.complexity_analysis.object_analysis.complexity }} ({{ analysis.complexity_analysis.object_analysis.count }})</span>
+                    </div>
+                    {% endif %}
+                    {% if analysis.complexity_analysis.text_analysis %}
+                    <div class="kv-row">
+                        <span class="kv-key">Text Complexity</span>
+                        <span class="kv-val">{{ analysis.complexity_analysis.text_analysis.complexity }} ({{ analysis.complexity_analysis.text_analysis.length }} chars)</span>
+                    </div>
+                    {% endif %}
+                    {% if analysis.estimated_time %}
+                    <div class="kv-row">
+                        <span class="kv-key">Est. Effort Tier</span>
+                        <span class="kv-val">{{ analysis.estimated_time }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Metadata & Histogram -->
+                {% if analysis.metadata_analysis %}
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-file-earmark-code"></i> Technical Metadata</h3>
+                    </div>
+                    <div class="kv-row">
+                        <span class="kv-key">Format / Mode</span>
+                        <span class="kv-val">{{ analysis.metadata_analysis.file_info.format|default:"N/A" }} / {{ analysis.metadata_analysis.file_info.mode|default:"RGB" }}</span>
+                    </div>
+                    {% if analysis.metadata_analysis.statistics %}
+                    <div class="kv-row">
+                        <span class="kv-key">Mean Brightness</span>
+                        <span class="kv-val">{{ analysis.metadata_analysis.statistics.mean_brightness }} / 255</span>
+                    </div>
+                    <div class="kv-row">
+                        <span class="kv-key">Tonal Std Dev</span>
+                        <span class="kv-val">{{ analysis.metadata_analysis.statistics.std_deviation }}</span>
+                    </div>
+                    {% endif %}
+                    {% if analysis.metadata_analysis.quality_indicators.dynamic_range %}
+                    <div class="kv-row">
+                        <span class="kv-key">Dynamic Range</span>
+                        <span class="kv-val">{{ analysis.metadata_analysis.quality_indicators.dynamic_range.value }} ({{ analysis.metadata_analysis.quality_indicators.dynamic_range.quality }})</span>
+                    </div>
+                    {% endif %}
+                    {% if analysis.metadata_analysis.histogram %}
+                    <div class="kv-row">
+                        <span class="kv-key">Brightness Median (p50)</span>
+                        <span class="kv-val">{{ analysis.metadata_analysis.histogram.brightness_50pct }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Right Column -->
+            <div class="col-lg-7">
+                <!-- Warnings -->
+                {% if analysis.warnings %}
+                <div class="premium-card" style="border-color: rgba(245, 158, 11, 0.45);">
+                    <div class="card-header-custom">
+                        <h3 class="card-title" style="color: #fde68a;"><i class="bi bi-exclamation-triangle"></i> Notices &amp; Quality Checks</h3>
+                    </div>
+                    {% for warning in analysis.warnings %}
+                    <div class="warning-card mb-2">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <span>{{ warning.message|default:warning }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- Generated Caption -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-card-text"></i> Generated Caption</h3>
+                        <button type="button" class="btn btn-sm btn-outline-info" id="copy-caption-btn">
+                            <i class="bi bi-clipboard"></i> Copy
+                        </button>
+                    </div>
+                    <div class="caption-highlight" id="main-caption-text">{{ analysis.caption }}</div>
+                    {% if analysis.short_caption and analysis.short_caption != analysis.caption %}
+                    <div class="mt-2 small" style="color: var(--color-slate);">
+                        <strong>Short:</strong> {{ analysis.short_caption }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Detailed Analysis -->
+                {% if analysis.detailed_caption %}
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-file-earmark-richtext"></i> Detailed Analysis</h3>
+                        <span class="scene-type-badge">{{ analysis.scene_type|default:"General Scene" }}</span>
+                    </div>
+                    <div class="detailed-caption">{{ analysis.detailed_caption }}</div>
+                    {% if analysis.scene_summary %}
+                    <p class="mt-3 mb-0 small" style="color: var(--color-slate);"><strong style="color:#fff;">Scene Summary:</strong> {{ analysis.scene_summary }}</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Deep Description -->
+                {% if analysis.deep_description %}
+                <div class="premium-card" style="border-color: rgba(139, 92, 246, 0.45);">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-file-earmark-text"></i> Deep Description</h3>
+                        <span class="glow-badge glow-badge-success">AI Generated</span>
+                    </div>
+                    <div class="deep-description-box">{{ analysis.deep_description }}</div>
+                </div>
+                {% endif %}
+
+                <!-- Detected Objects -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-boxes"></i> Detected Objects</h3>
+                        {% if detected_objects %}
+                        <span class="glow-badge">{{ detected_objects|length }} detected</span>
+                        {% endif %}
+                    </div>
+                    {% if detected_objects %}
+                    {% for obj in detected_objects %}
+                    <div class="object-item">
+                        <span class="object-name">{{ obj.label }}</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="small" style="color: var(--color-slate); font-family: monospace;">
+                                [{{ obj.bbox_x|floatformat:0 }}, {{ obj.bbox_y|floatformat:0 }}, {{ obj.bbox_w|floatformat:0 }}, {{ obj.bbox_h|floatformat:0 }}]
+                            </span>
+                            <span class="object-confidence">{{ obj.confidence|percentage|floatformat:0 }}%</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="empty-state">
+                        <i class="bi bi-boxes"></i>
+                        No discrete objects exceeded the detection confidence threshold in this image.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Activities & Spatial Relations -->
+                {% if activities or spatial_relations %}
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-diagram-2"></i> Activities &amp; Spatial Relations</h3>
+                    </div>
+                    {% if activities %}
+                    <div class="mb-3">
+                        <div class="small fw-semibold mb-2" style="color: var(--color-slate);">Inferred Activities</div>
+                        {% for act in activities %}
+                        <span class="activity-tag" title="{{ act.rationale }}">
+                            <i class="bi bi-activity"></i> {{ act.activity_name }} ({{ act.confidence|percentage|floatformat:0 }}%)
+                        </span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    {% if spatial_relations %}
+                    <div>
+                        <div class="small fw-semibold mb-2" style="color: var(--color-slate);">Spatial Relations</div>
+                        {% for rel in spatial_relations %}
+                        <span class="spatial-tag">
+                            {{ rel.subject }} <strong>{{ rel.relation }}</strong> {{ rel.object_name }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- OCR Text -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-chat-quote"></i> Extracted Text (OCR)</h3>
+                        {% if analysis.ocr_text %}
+                        <span class="glow-badge glow-badge-success">Text Found</span>
+                        {% else %}
+                        <span class="glow-badge glow-badge-warning">No Text</span>
+                        {% endif %}
+                    </div>
+                    {% if analysis.ocr_text %}
+                    <div class="ocr-box">{{ analysis.ocr_text }}</div>
+                    {% else %}
+                    <div class="empty-state">
+                        <i class="bi bi-chat-quote"></i>
+                        No readable text was extracted from this image.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Composition & Supplementary Context -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-grid-3x3"></i> Composition &amp; Context</h3>
+                    </div>
+                    <div class="mb-2">
+                        {% if analysis.composition_type %}<span class="composition-badge"><i class="bi bi-square"></i> {{ analysis.composition_type }}</span>{% endif %}
+                        {% if analysis.visual_balance %}<span class="composition-badge"><i class="bi bi-sliders"></i> {{ analysis.visual_balance }}</span>{% endif %}
+                        {% if analysis.depth_type %}<span class="composition-badge"><i class="bi bi-layers"></i> {{ analysis.depth_type }}</span>{% endif %}
+                        <span class="composition-badge"><i class="bi bi-grid"></i> Rule of Thirds: {{ analysis.thirds_alignment_score }}%</span>
+                    </div>
+                    {% if analysis.supplementary_analysis %}
+                    <div class="kv-row">
+                        <span class="kv-key">Time of Day</span>
+                        <span class="kv-val">{{ analysis.supplementary_analysis.temporal_indicators.time_of_day|default:"N/A" }}</span>
+                    </div>
+                    <div class="kv-row">
+                        <span class="kv-key">Lighting</span>
+                        <span class="kv-val">{{ analysis.supplementary_analysis.environmental_factors.lighting_type|default:"N/A" }}</span>
+                    </div>
+                    <div class="kv-row">
+                        <span class="kv-key">Environment</span>
+                        <span class="kv-val">{{ analysis.supplementary_analysis.environmental_factors.factors|join:", " }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Blueprint Analysis (All 8 Zones) -->
+                {% if layout_zones %}
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-aspect-ratio"></i> Blueprint Analysis</h3>
+                        <span class="glow-badge glow-badge-success">{{ layout_zones|length }} Zones</span>
+                    </div>
+
+                    <div class="blueprint-section">
+                        <div class="blueprint-section-title"><i class="bi bi-layers"></i> Depth Layers (Top / Middle / Bottom Thirds)</div>
+                        <div class="zone-cards-row">
+                            {% for zone in layout_zones %}
+                            {% if zone.zone_type == 'background' or zone.zone_type == 'midground' or zone.zone_type == 'foreground' %}
+                            <div class="zone-card">
+                                <div class="zone-name">{{ zone.zone_label }}</div>
+                                <p class="zone-description">{{ zone.description }}</p>
+                                <div class="zone-density">Edge density: {{ zone.edge_density|floatformat:1 }}%</div>
+                                {% for obj in zone.dominant_objects %}<span class="zone-object-tag">{{ obj }}</span>{% endfor %}
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="blueprint-section">
+                        <div class="blueprint-section-title"><i class="bi bi-layout-sidebar-inset"></i> Horizontal Zones (Left / Center / Right)</div>
+                        <div class="zone-cards-row">
+                            {% for zone in layout_zones %}
+                            {% if zone.zone_type == 'left_zone' or zone.zone_type == 'center_zone' or zone.zone_type == 'right_zone' %}
+                            <div class="zone-card">
+                                <div class="zone-name">{{ zone.zone_label }}</div>
+                                <p class="zone-description">{{ zone.description }}</p>
+                                <div class="zone-density">Edge density: {{ zone.edge_density|floatformat:1 }}%</div>
+                                {% for obj in zone.dominant_objects %}<span class="zone-object-tag">{{ obj }}</span>{% endfor %}
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="blueprint-section mb-0">
+                        <div class="blueprint-section-title"><i class="bi bi-layout-split"></i> Vertical Halves (Upper / Lower)</div>
+                        <div class="zone-cards-row cols-2">
+                            {% for zone in layout_zones %}
+                            {% if zone.zone_type == 'top_zone' or zone.zone_type == 'bottom_zone' %}
+                            <div class="zone-card">
+                                <div class="zone-name">{{ zone.zone_label }}</div>
+                                <p class="zone-description">{{ zone.description }}</p>
+                                <div class="zone-density">Edge density: {{ zone.edge_density|floatformat:1 }}%</div>
+                                {% for obj in zone.dominant_objects %}<span class="zone-object-tag">{{ obj }}</span>{% endfor %}
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Image Quality -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-lightning-charge"></i> Image Quality</h3>
+                        <span class="glow-badge glow-badge-{{ analysis.clarity_label }}">{{ analysis.get_clarity_label_display }}</span>
+                    </div>
+                    <div class="clarity-score-display">
+                        <div class="score-number">{{ analysis.clarity_score|percentage|floatformat:0 }}%</div>
+                        <div class="small" style="color: var(--color-slate);">Quality / Clarity Score</div>
+                    </div>
+                    <div class="kv-row"><span class="kv-key">Resolution</span><span class="kv-val">{{ analysis.resolution }}</span></div>
+                    <div class="kv-row"><span class="kv-key">Blur Level</span><span class="kv-val">{{ analysis.blur_estimate }}</span></div>
+                    <div class="kv-row"><span class="kv-key">Brightness</span><span class="kv-val">{{ analysis.brightness_level }}</span></div>
+                    <div class="kv-row"><span class="kv-key">Contrast</span><span class="kv-val">{{ analysis.contrast_quality }}</span></div>
+                    <p class="mt-2 mb-0 small" style="color: var(--color-slate);"><i class="bi bi-info-circle"></i> {{ analysis.reliability_note }}</p>
+                </div>
+
+                <!-- User Feedback Form -->
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-chat-square-heart"></i> Rate &amp; Improve This Analysis</h3>
+                    </div>
+                    <form id="feedback-form" action="{% url 'captioning:api_feedback' upload.id %}" method="POST">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label small" style="color: var(--color-slate);">Rating</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for value, label in feedback_form.fields.rating.choices %}
+                                <div>
+                                    <input type="radio" class="btn-check" name="rating" id="rating-{{ value }}" value="{{ value }}" {% if value == 5 %}checked{% endif %}>
+                                    <label class="btn btn-sm btn-outline-warning" for="rating-{{ value }}">{{ value }}★ {{ label }}</label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small" style="color: var(--color-slate);">Comment (optional)</label>
+                            {{ feedback_form.comment }}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small" style="color: var(--color-slate);">Suggested Caption Correction (optional)</label>
+                            {{ feedback_form.corrected_caption }}
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm" id="feedback-submit-btn">
+                            <i class="bi bi-send"></i> Submit Feedback
+                        </button>
+                        <span id="feedback-status" class="ms-2 small"></span>
+                    </form>
+                    <div id="feedback-list" class="mt-3">
+                        {% for fb in existing_feedback %}
+                        <div class="p-2 rounded mb-2" style="background: rgba(8,17,32,0.5); border: 1px solid rgba(148,163,184,0.18);">
+                            <div class="d-flex justify-content-between small">
+                                <strong style="color: #fbbf24;">{{ fb.rating }}★ / 5</strong>
+                                <span style="color: var(--color-slate);">{{ fb.submitted_at|date:"M d, Y H:i" }}</span>
+                            </div>
+                            {% if fb.comment %}<div class="small mt-1" style="color: #e2e8f0;">{{ fb.comment }}</div>{% endif %}
+                            {% if fb.corrected_caption %}<div class="small mt-1" style="color: var(--color-mint);"><em>Suggested:</em> {{ fb.corrected_caption }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- References -->
+                {% if references %}
+                <div class="premium-card">
+                    <div class="card-header-custom">
+                        <h3 class="card-title"><i class="bi bi-bookmark"></i> References</h3>
+                        <a href="{% url 'captioning:references' upload.id %}" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    {% for ref in references|slice:":4" %}
+                    <a href="{{ ref.url }}" target="_blank" class="d-flex align-items-center mb-1" style="color: var(--color-cyan); text-decoration: none; font-size: 0.9rem;">
+                        <i class="bi bi-link-45deg me-1"></i><span>{{ ref.title }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ objects_payload|json_script:"detected-objects-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 1. Copy caption & Web Share buttons
+    const copyBtn = document.getElementById('copy-caption-btn');
+    const captionEl = document.getElementById('main-caption-text');
+    if (copyBtn && captionEl) {
+        copyBtn.addEventListener('click', async function() {
+            try {
+                await navigator.clipboard.writeText(captionEl.textContent.trim());
+                copyBtn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+                setTimeout(() => copyBtn.innerHTML = '<i class="bi bi-clipboard"></i> Copy', 2000);
+            } catch (e) {
+                copyBtn.innerHTML = '<i class="bi bi-x"></i> Failed';
+            }
+        });
+    }
+
+    const shareBtn = document.getElementById('share-result-btn');
+    if (shareBtn && captionEl) {
+        shareBtn.addEventListener('click', async function() {
+            const shareData = {
+                title: 'VisionCaption AI Analysis',
+                text: captionEl.textContent.trim(),
+                url: window.location.href,
+            };
+            if (navigator.share) {
+                try {
+                    await navigator.share(shareData);
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        console.warn('Share failed:', err);
+                    }
+                }
+            } else {
+                try {
+                    await navigator.clipboard.writeText(`${shareData.text}\n${shareData.url}`);
+                    shareBtn.innerHTML = '<i class="bi bi-check2"></i> Link Copied';
+                    setTimeout(() => shareBtn.innerHTML = '<i class="bi bi-share"></i> Share', 2000);
+                } catch (e) {
+                    console.warn('Clipboard copy failed:', e);
+                }
+            }
+        });
+    }
+
+    // 2. Render interactive bounding boxes overlay
+    const overlay = document.getElementById('bbox-overlay');
+    const dataNode = document.getElementById('detected-objects-data');
+    const toggleBtn = document.getElementById('toggle-boxes-btn');
+    const colors = ['#12d7ff', '#7cffb2', '#fbbf24', '#fb7185', '#a78bfa', '#38bdf8'];
+
+    if (overlay && dataNode) {
+        const objects = JSON.parse(dataNode.textContent || '[]');
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const vw = overlay.viewBox.baseVal.width || 1000;
+        const strokeW = Math.max(2, Math.round(vw / 260));
+        const fontSize = Math.max(12, Math.round(vw / 42));
+
+        objects.forEach((obj, idx) => {
+            if (!obj.bbox || obj.bbox.length !== 4) return;
+            const [x1, y1, x2, y2] = obj.bbox;
+            const w = Math.max(1, x2 - x1);
+            const h = Math.max(1, y2 - y1);
+            const color = colors[idx % colors.length];
+
+            const rect = document.createElementNS(svgNS, 'rect');
+            rect.setAttribute('x', x1);
+            rect.setAttribute('y', y1);
+            rect.setAttribute('width', w);
+            rect.setAttribute('height', h);
+            rect.setAttribute('fill', 'none');
+            rect.setAttribute('stroke', color);
+            rect.setAttribute('stroke-width', strokeW);
+            overlay.appendChild(rect);
+
+            const labelText = `${obj.label} ${Math.round(obj.confidence)}%`;
+            const labelH = fontSize + 8;
+            const labelW = labelText.length * fontSize * 0.58 + 10;
+            const ly = Math.max(0, y1 - labelH);
+
+            const bg = document.createElementNS(svgNS, 'rect');
+            bg.setAttribute('x', x1);
+            bg.setAttribute('y', ly);
+            bg.setAttribute('width', labelW);
+            bg.setAttribute('height', labelH);
+            bg.setAttribute('fill', color);
+            overlay.appendChild(bg);
+
+            const text = document.createElementNS(svgNS, 'text');
+            text.setAttribute('x', x1 + 5);
+            text.setAttribute('y', ly + fontSize);
+            text.setAttribute('fill', '#081120');
+            text.setAttribute('font-size', fontSize);
+            text.setAttribute('font-weight', '700');
+            text.setAttribute('font-family', 'sans-serif');
+            text.textContent = labelText;
+            overlay.appendChild(text);
+        });
+
+        if (toggleBtn) {
+            let visible = true;
+            toggleBtn.addEventListener('click', function() {
+                visible = !visible;
+                overlay.style.display = visible ? 'block' : 'none';
+                toggleBtn.innerHTML = visible
+                    ? '<i class="bi bi-bounding-box"></i> Hide Boxes'
+                    : '<i class="bi bi-bounding-box"></i> Show Boxes';
+            });
+        }
+    }
+
+    // 3. AJAX Feedback submission
+    const fbForm = document.getElementById('feedback-form');
+    const fbStatus = document.getElementById('feedback-status');
+    const fbList = document.getElementById('feedback-list');
+    if (fbForm) {
+        fbForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const submitBtn = document.getElementById('feedback-submit-btn');
+            if (submitBtn) submitBtn.disabled = true;
+            if (fbStatus) { fbStatus.textContent = 'Submitting...'; fbStatus.className = 'ms-2 small text-info'; }
+            try {
+                const resp = await fetch(fbForm.action, {
+                    method: 'POST',
+                    body: new FormData(fbForm),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    throw new Error('Could not submit feedback. Please select a rating.');
+                }
+                if (fbStatus) { fbStatus.textContent = 'Thank you for your feedback!'; fbStatus.className = 'ms-2 small text-success'; }
+                if (fbList && data.feedback) {
+                    const card = document.createElement('div');
+                    card.className = 'p-2 rounded mb-2';
+                    card.style.cssText = 'background: rgba(8,17,32,0.5); border: 1px solid rgba(124,255,178,0.3);';
+                    const head = document.createElement('div');
+                    head.className = 'd-flex justify-content-between small';
+                    const stars = document.createElement('strong');
+                    stars.style.color = '#fbbf24';
+                    stars.textContent = `${data.feedback.rating}★ / 5`;
+                    const dt = document.createElement('span');
+                    dt.style.color = '#94a3b8';
+                    dt.textContent = data.feedback.submitted_at;
+                    head.append(stars, dt);
+                    card.appendChild(head);
+                    if (data.feedback.comment) {
+                        const cm = document.createElement('div');
+                        cm.className = 'small mt-1';
+                        cm.style.color = '#e2e8f0';
+                        cm.textContent = data.feedback.comment;
+                        card.appendChild(cm);
+                    }
+                    if (data.feedback.corrected_caption) {
+                        const cc = document.createElement('div');
+                        cc.className = 'small mt-1';
+                        cc.style.color = '#7cffb2';
+                        cc.textContent = 'Suggested: ' + data.feedback.corrected_caption;
+                        card.appendChild(cc);
+                    }
+                    fbList.prepend(card);
+                }
+                fbForm.reset();
+                const defRadio = document.getElementById('rating-5');
+                if (defRadio) defRadio.checked = true;
+            } catch (err) {
+                if (fbStatus) { fbStatus.textContent = err.message; fbStatus.className = 'ms-2 small text-danger'; }
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

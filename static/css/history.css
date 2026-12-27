@@ -1,0 +1,171 @@
+/* History page styles */
+.history-container {
+    padding: 2rem 0;
+}
+
+.filters-section {
+    background: #162035;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 1rem;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.filter-form .form-control,
+.filter-form .form-select {
+    background: #0f1a2e;
+    border-color: rgba(139, 92, 246, 0.3);
+    color: #ffffff;
+}
+
+.filter-form .form-control:focus,
+.filter-form .form-select:focus {
+    border-color: #12d7ff;
+    box-shadow: 0 0 0 3px rgba(18, 215, 255, 0.15);
+}
+
+.history-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+}
+
+.history-card {
+    background: #162035;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 1rem;
+    overflow: hidden;
+    transition: all 0.25s ease;
+}
+
+.history-card:hover {
+    border-color: #12d7ff;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.history-card .card-image {
+    height: 160px;
+    overflow: hidden;
+}
+
+.history-card .card-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.history-card .card-body {
+    padding: 1rem;
+}
+
+.history-card .card-title {
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.history-card .card-caption {
+    color: #94a3b8;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 0.75rem;
+}
+
+.history-card .card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+    color: #64748b;
+    margin-bottom: 0.75rem;
+}
+
+.history-card .card-meta i {
+    margin-right: 0.25rem;
+}
+
+.meta-confidence {
+    color: #7cffb2;
+}
+
+.history-card .card-footer {
+    padding: 0.75rem 1rem;
+    border-top: 1px solid rgba(139, 92, 246, 0.2);
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.history-card .card-footer .btn {
+    flex: 1;
+    font-size: 0.85rem;
+    padding: 0.5rem;
+}
+
+.history-card .card-footer .btn-danger {
+    flex: 0 0 auto;
+    padding: 0.5rem 0.6rem;
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+}
+
+.history-card .card-footer .btn-danger:hover {
+    background: rgba(239, 68, 68, 0.3);
+    border-color: #ef4444;
+    color: #fff;
+}
+
+.pagination-section {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+.pagination {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.page-link {
+    background: #162035;
+    border-color: rgba(139, 92, 246, 0.3);
+    color: #94a3b8;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    transition: all 0.2s ease;
+}
+
+.page-link:hover {
+    background: #0f1a2e;
+    border-color: #12d7ff;
+    color: #12d7ff;
+}
+
+.page-item.active .page-link {
+    background: linear-gradient(135deg, #12d7ff, #8b5cf6);
+    border-color: transparent;
+    color: #081120;
+    font-weight: 600;
+}
+
+@media (max-width: 992px) {
+    .history-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 576px) {
+    .history-grid {
+        grid-template-columns: 1fr;
+    }
+}

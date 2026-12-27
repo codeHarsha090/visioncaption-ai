@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}History - VisionCaption AI{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/history.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="history-container">
+    <div class="container">
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1 class="page-title">Analysis History</h1>
+            <p class="page-subtitle">Browse and manage your previous image analyses</p>
+        </div>
+        
+        <!-- Filters -->
+        <div class="filters-section">
+            <form method="get" class="filter-form">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" name="q" class="form-control" placeholder="Search by filename..." value="{{ search_query }}">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="date" class="form-select">
+                            <option value="">All Time</option>
+                            <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
+                            <option value="week" {% if date_filter == 'week' %}selected{% endif %}>Last Week</option>
+                            <option value="month" {% if date_filter == 'month' %}selected{% endif %}>Last Month</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="status" class="form-select">
+                            <option value="">All Status</option>
+                            <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+                            <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>Processing</option>
+                            <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                            <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-filter"></i> Filter
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Results -->
+        {% if history_items %}
+        <div class="history-grid">
+            {% for item in history_items %}
+            <div class="history-card"
+                 data-upload-id="{{ item.upload.id }}"
+                 data-status="{{ item.upload.status }}"
+                 data-stuck="{{ item.is_stuck|yesno:'true,false' }}"
+                 data-status-url="{% url 'captioning:analysis_status' item.upload.id %}">
+                <div class="card-image">
+                    <img src="{{ item.upload.image.url }}" alt="{{ item.upload.original_name }}">
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <h5 class="card-title mb-0">{{ item.upload.original_name }}</h5>
+                        {% if item.upload.status == 'completed' %}
+                        <span class="badge bg-success">Done</span>
+                        {% elif item.is_stuck %}
+                        <span class="badge bg-warning text-dark">Interrupted</span>
+                        {% elif item.upload.status == 'processing' %}
+                        <span class="badge bg-info text-dark">Processing</span>
+                        {% elif item.upload.status == 'pending' %}
+                        <span class="badge bg-secondary">Pending</span>
+                        {% else %}
+                        <span class="badge bg-danger">Failed</span>
+                        {% endif %}
+                    </div>
+                    <p class="card-caption">{{ item.caption }}</p>
+                    <div class="card-meta">
+                        <span class="meta-date">
+                            <i class="bi bi-calendar"></i> {{ item.upload.uploaded_at|date:"M d, Y" }}
+                        </span>
+                        {% if item.analysis %}
+                        <span class="meta-confidence">
+                            <i class="bi bi-star-fill"></i> {{ item.analysis.confidence_score|percentage|floatformat:0 }}%
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-footer">
+                    {% if item.upload.status == 'completed' and item.analysis %}
+                    <a href="{% url 'captioning:result' item.upload.id %}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-eye"></i> View
+                    </a>
+                    <a href="{% url 'captioning:references' item.upload.id %}" class="btn btn-sm btn-outline-secondary" title="References">
+                        <i class="bi bi-bookmark"></i>
+                    </a>
+                    <form method="POST" action="{% url 'captioning:reanalyze' item.upload.id %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-info" title="Re-analyze">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                    </form>
+                    {% else %}
+                    <form method="POST" action="{% url 'captioning:reanalyze' item.upload.id %}" class="d-inline flex-grow-1">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-primary w-100">
+                            <i class="bi bi-arrow-clockwise"></i> Retry Analysis
+                        </button>
+                    </form>
+                    {% endif %}
+                    <form method="POST" action="{% url 'captioning:delete_upload' item.upload.id %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-danger" title="Delete" onclick="return confirm('Delete this image?')">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Pagination -->
+        {% if paginator.has_other_pages %}
+        <nav class="pagination-section">
+            <ul class="pagination justify-content-center">
+                {% if paginator.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ paginator.previous_page_number }}&q={{ search_query }}&date={{ date_filter }}&status={{ status_filter }}">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% for page_num in paginator.paginator.page_range %}
+                <li class="page-item {% if page_num == paginator.number %}active{% endif %}">
+                    <a class="page-link" href="?page={{ page_num }}&q={{ search_query }}&date={{ date_filter }}&status={{ status_filter }}">{{ page_num }}</a>
+                </li>
+                {% endfor %}
+                
+                {% if paginator.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ paginator.next_page_number }}&q={{ search_query }}&date={{ date_filter }}&status={{ status_filter }}">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        
+        {% else %}
+        <div class="empty-state">
+            <i class="bi bi-clock-history"></i>
+            <h3>No analyses found</h3>
+            <p>Try different search filters or upload a new image.</p>
+            <a href="{% url 'captioning:upload' %}" class="btn btn-primary">
+                <i class="bi bi-upload"></i> Upload Image
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const activeCards = Array.from(document.querySelectorAll('.history-card')).filter(card => {
+        const st = card.dataset.status;
+        return (st === 'processing' || st === 'pending') && card.dataset.stuck !== 'true';
+    });
+    if (!activeCards.length) return;
+
+    const pollInterval = setInterval(async function() {
+        let stillActive = 0;
+        for (const card of activeCards) {
+            const st = card.dataset.status;
+            if (st !== 'processing' && st !== 'pending') continue;
+            stillActive++;
+            try {
+                const resp = await fetch(card.dataset.statusUrl, { cache: 'no-store' });
+                if (!resp.ok) continue;
+                const data = await resp.json();
+                if (data.status === 'completed' || data.status === 'failed' || data.stale) {
+                    window.location.reload();
+                    return;
+                }
+            } catch (err) {
+                console.warn('History live poll error:', err);
+            }
+        }
+        if (stillActive === 0) clearInterval(pollInterval);
+    }, 3000);
+});
+</script>
+{% endblock %}

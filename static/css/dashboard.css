@@ -1,0 +1,243 @@
+/* Dashboard specific styles */
+.dashboard-container {
+    padding: 2rem 0;
+}
+
+.hero-section {
+    padding: 3rem 0;
+    background: linear-gradient(135deg, #0f1a2e 0%, #081120 100%);
+    border-radius: 1rem;
+    margin-bottom: 2rem;
+}
+
+.hero-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+}
+
+.hero-subtitle {
+    font-size: 1.1rem;
+    color: #94a3b8;
+    margin-bottom: 2rem;
+}
+
+.hero-actions {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.hero-visual {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.ai-features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    max-width: 400px;
+}
+
+.feature-card {
+    background: #162035;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.25s ease;
+}
+
+.feature-card:hover {
+    border-color: #12d7ff;
+    transform: translateY(-3px);
+    box-shadow: 0 0 20px rgba(18, 215, 255, 0.2);
+}
+
+.feature-card i {
+    font-size: 2rem;
+    color: #12d7ff;
+    margin-bottom: 0.5rem;
+    display: block;
+}
+
+.feature-card span {
+    font-size: 0.85rem;
+    color: #94a3b8;
+}
+
+.stats-section {
+    margin-bottom: 2rem;
+}
+
+.stat-card {
+    background: #162035;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 1rem;
+    padding: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    transition: all 0.25s ease;
+}
+
+.stat-card:hover {
+    border-color: #8b5cf6;
+    transform: translateY(-2px);
+}
+
+.stat-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, #8b5cf6, #12d7ff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.stat-icon i {
+    font-size: 1.5rem;
+    color: #081120;
+}
+
+.stat-icon.success {
+    background: linear-gradient(135deg, #7cffb2, #12d7ff);
+}
+
+.stat-icon.info {
+    background: linear-gradient(135deg, #12d7ff, #8b5cf6);
+}
+
+.stat-number {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0;
+}
+
+.stat-label {
+    color: #94a3b8;
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.section-title {
+    font-size: 1.5rem;
+    color: #ffffff;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    background: #162035;
+    border-radius: 1rem;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+}
+
+.empty-state i {
+    font-size: 4rem;
+    color: #8b5cf6;
+    margin-bottom: 1rem;
+}
+
+.empty-state h3 {
+    color: #ffffff;
+    margin-bottom: 0.5rem;
+}
+
+.empty-state p {
+    color: #94a3b8;
+    margin-bottom: 1.5rem;
+}
+
+.analysis-card {
+    background: #162035;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 1rem;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+    transition: all 0.25s ease;
+}
+
+.analysis-card:hover {
+    border-color: #12d7ff;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.card-image {
+    position: relative;
+    height: 180px;
+    overflow: hidden;
+}
+
+.card-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.card-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 17, 32, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: all 0.25s ease;
+}
+
+.analysis-card:hover .card-overlay {
+    opacity: 1;
+}
+
+.card-body {
+    padding: 1rem;
+}
+
+.card-caption {
+    color: #ffffff;
+    font-size: 0.95rem;
+    margin-bottom: 0.75rem;
+    line-height: 1.5;
+}
+
+.card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.confidence-badge {
+    color: #7cffb2;
+    font-size: 0.85rem;
+}
+
+@media (max-width: 768px) {
+    .hero-title {
+        font-size: 1.75rem;
+    }
+    
+    .hero-actions {
+        flex-direction: column;
+    }
+    
+    .hero-actions .btn {
+        width: 100%;
+    }
+    
+    .ai-features-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

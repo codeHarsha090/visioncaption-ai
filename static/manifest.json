@@ -1,0 +1,48 @@
+{
+  "name": "VisionCaption AI",
+  "short_name": "VisionCaption",
+  "description": "Real-time AI image captioning, object detection, OCR, and visual analytics.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#081120",
+  "theme_color": "#081120",
+  "categories": ["photo", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Analyze Image",
+      "short_name": "Analyze",
+      "description": "Upload or snap a photo for AI analysis",
+      "url": "/upload/",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Analysis History",
+      "short_name": "History",
+      "description": "View your previous image analyses",
+      "url": "/history/",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

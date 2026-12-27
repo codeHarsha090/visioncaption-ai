@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}References - VisionCaption AI{% endblock %}
+
+{% block content %}
+<div class="references-container">
+    <div class="container">
+        <!-- Page Header -->
+        <div class="page-header text-center">
+            <h1 class="page-title">References & Citations</h1>
+            <p class="page-subtitle">
+                Technical documentation, research papers, and resources used in this analysis
+            </p>
+        </div>
+        
+        <!-- Quick Summary -->
+        <div class="references-summary">
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="summary-card">
+                        <i class="bi bi-robot"></i>
+                        <h4>AI Models</h4>
+                        <p>BLIP, Vision Transformer, YOLO</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="summary-card">
+                        <i class="bi bi-database"></i>
+                        <h4>Datasets</h4>
+                        <p>MS COCO, evaluation benchmarks</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="summary-card">
+                        <i class="bi bi-book"></i>
+                        <h4>Documentation</h4>
+                        <p>Django, Bootstrap, SQLite</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Reference Categories -->
+        <div class="references-content">
+            <!-- Models -->
+            <div class="reference-category">
+                <h2><i class="bi bi-robot"></i> AI Models</h2>
+                <div class="reference-list">
+                    {% for ref in references %}
+                    {% if ref.source_type == 'model' %}
+                    <div class="reference-card">
+                        <h4>{{ ref.title }}</h4>
+                        <p class="citation">{{ ref.citation_note }}</p>
+                        <a href="{{ ref.url }}" target="_blank" class="reference-link">
+                            <i class="bi bi-box-arrow-up-right"></i> View Paper
+                        </a>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <!-- Datasets -->
+            <div class="reference-category">
+                <h2><i class="bi bi-database"></i> Datasets & Benchmarks</h2>
+                <div class="reference-list">
+                    {% for ref in references %}
+                    {% if ref.source_type == 'dataset' or ref.source_type == 'metric' or ref.source_type == 'paper' %}
+                    <div class="reference-card">
+                        <h4>{{ ref.title }}</h4>
+                        <p class="citation">{{ ref.citation_note }}</p>
+                        <a href="{{ ref.url }}" target="_blank" class="reference-link">
+                            <i class="bi bi-box-arrow-up-right"></i> View
+                        </a>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <!-- Documentation -->
+            <div class="reference-category">
+                <h2><i class="bi bi-book"></i> Documentation</h2>
+                <div class="reference-list">
+                    {% for ref in references %}
+                    {% if ref.source_type == 'documentation' or ref.source_type == 'library' %}
+                    <div class="reference-card">
+                        <h4>{{ ref.title }}</h4>
+                        <p class="citation">{{ ref.citation_note }}</p>
+                        <a href="{{ ref.url }}" target="_blank" class="reference-link">
+                            <i class="bi bi-box-arrow-up-right"></i> View Docs
+                        </a>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Links -->
+        <div class="quick-links">
+            <h3>Quick Links</h3>
+            <div class="links-grid">
+                <a href="https://www.djangoproject.com/" target="_blank" class="quick-link">
+                    <i class="bi bi-code-slash"></i> Django
+                </a>
+                <a href="https://getbootstrap.com/" target="_blank" class="quick-link">
+                    <i class="bi bi-bootstrap"></i> Bootstrap
+                </a>
+                <a href="https://huggingface.co/" target="_blank" class="quick-link">
+                    <i class="bi bi-gpu"></i> Hugging Face
+                </a>
+                <a href="https://arxiv.org/" target="_blank" class="quick-link">
+                    <i class="bi bi-journal-text"></i> arXiv
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Dashboard - VisionCaption AI{% endblock %}
+
+{% block extra_css %}
+<link href="{% static 'css/dashboard.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-6">
+                    <h1 class="hero-title">
+                        <span class="gradient-text">AI-Powered</span> Image Analysis
+                    </h1>
+                    <p class="hero-subtitle">
+                        Upload any image and receive comprehensive AI analysis including automated captions, 
+                        scene understanding, object detection, OCR text extraction, and explainable results.
+                    </p>
+                    <div class="hero-actions">
+                        <a href="{% url 'captioning:upload' %}" class="btn btn-primary btn-lg">
+                            <i class="bi bi-upload"></i> Upload Image
+                        </a>
+                        <a href="{% url 'captioning:history' %}" class="btn btn-outline-light btn-lg">
+                            <i class="bi bi-clock-history"></i> View History
+                        </a>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="hero-visual">
+                        <div class="ai-features-grid">
+                            <div class="feature-card">
+                                <i class="bi bi-card-text"></i>
+                                <span>Caption</span>
+                            </div>
+                            <div class="feature-card">
+                                <i class="bi bi-eye"></i>
+                                <span>Objects</span>
+                            </div>
+                            <div class="feature-card">
+                                <i class="bi bi-chat-quote"></i>
+                                <span>OCR</span>
+                            </div>
+                            <div class="feature-card">
+                                <i class="bi bi-diagram-3"></i>
+                                <span>Relations</span>
+                            </div>
+                            <div class="feature-card">
+                                <i class="bi bi-person-activity"></i>
+                                <span>Activity</span>
+                            </div>
+                            <div class="feature-card">
+                                <i class="bi bi-lightbulb"></i>
+                                <span>Explainable</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats Section -->
+    <section class="stats-section">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="stat-card">
+                        <div class="stat-icon">
+                            <i class="bi bi-images"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 class="stat-number">{{ stats.total_uploads }}</h3>
+                            <p class="stat-label">Total Uploads</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card">
+                        <div class="stat-icon success">
+                            <i class="bi bi-check-circle"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 class="stat-number">{{ stats.completed }}</h3>
+                            <p class="stat-label">Completed</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="stat-card">
+                        <div class="stat-icon info">
+                            <i class="bi bi-graph-up"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 class="stat-number">{{ stats.avg_confidence|percentage|floatformat:0 }}%</h3>
+                            <p class="stat-label">Avg. Confidence</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Recent Analysis Section -->
+    <section class="recent-section">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">Recent Analyses</h2>
+                <a href="{% url 'captioning:history' %}" class="btn btn-sm btn-outline-primary">
+                    View All <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+            
+            {% if recent_analyses %}
+            <div class="row">
+                {% for item in recent_analyses %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="analysis-card">
+                        <div class="card-image">
+                            <img src="{{ item.upload.image.url }}" alt="{{ item.upload.original_name }}" class="img-fluid">
+                            <div class="card-overlay">
+                                <a href="{% url 'captioning:result' item.upload.id %}" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-eye"></i> View
+                                </a>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <p class="card-caption">{{ item.caption }}</p>
+                            <div class="card-meta">
+                                <span class="badge bg-secondary">{{ item.upload.original_name }}</span>
+                                <span class="confidence-badge">
+                                    <i class="bi bi-star-fill"></i> {{ item.analysis.confidence_score|percentage|floatformat:0 }}%
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <i class="bi bi-images"></i>
+                <h3>No analyses yet</h3>
+                <p>Upload your first image to get started with AI analysis.</p>
+                <a href="{% url 'captioning:upload' %}" class="btn btn-primary">
+                    <i class="bi bi-upload"></i> Upload Image
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
