@@ -161,6 +161,11 @@ body {
     background: var(--bg-card);
     border: 1px solid var(--border-color);
     border-radius: 1rem;
+    color: var(--text-primary);
+    --bs-card-color: #f8fafc;
+    --bs-card-title-color: #ffffff;
+    --bs-card-subtitle-color: #94a3b8;
+    --bs-card-bg: #162035;
     transition: var(--transition-normal);
 }
 
@@ -434,6 +439,7 @@ body {
 h1, h2, h3, h4, h5, h6 {
     font-weight: 700;
     line-height: 1.3;
+    color: #ffffff;
 }
 
 .gradient-text {

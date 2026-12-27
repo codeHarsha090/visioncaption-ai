@@ -297,6 +297,10 @@ class UploadAnalysisQueueTests(TestCase):
         charlie = User.objects.get(username='charlie')
         self.assertTrue(bool(charlie.avatar))
         self.assertEqual(charlie.bio, 'Testing avatar upload')
+        profile_html = avatar_resp.content.decode()
+        self.assertNotIn('Currently:', profile_html)
+        self.assertNotIn('avatar-clear_id', profile_html)
+        self.assertNotIn('Change:', profile_html)
 
     def test_inference_service_lazy_init(self):
         from .services.inference_service import InferenceService

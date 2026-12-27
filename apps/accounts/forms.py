@@ -112,7 +112,7 @@ class ProfileForm(forms.ModelForm):
         model = User
         fields = ('avatar', 'email', 'bio')
         widgets = {
-            'avatar': forms.ClearableFileInput(attrs={
+            'avatar': forms.FileInput(attrs={
                 'class': 'd-none',
                 'accept': 'image/*',
                 'id': 'avatar-file-input',
