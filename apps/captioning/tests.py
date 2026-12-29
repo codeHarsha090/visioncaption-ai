@@ -2,7 +2,6 @@ import io
 import tempfile
 from unittest.mock import patch
 
-from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -13,8 +12,6 @@ from .models import AnalysisResult, DetectedObject, UploadImage
 from .services.citation_service import CitationService
 from .services.post_processor import PostProcessor
 
-User = get_user_model()
-
 
 class UploadAnalysisQueueTests(TestCase):
     def setUp(self):
@@ -23,14 +20,6 @@ class UploadAnalysisQueueTests(TestCase):
         settings_override = override_settings(MEDIA_ROOT=self.media_dir.name)
         settings_override.enable()
         self.addCleanup(settings_override.disable)
-
-        self.user = User.objects.create_user(
-            username='alice', email='alice@example.com', password='StrongPassword123!'
-        )
-        self.other_user = User.objects.create_user(
-            username='bob', email='bob@example.com', password='StrongPassword456!'
-        )
-        self.client.force_login(self.user)
 
     def _image_file(self):
         image_buffer = io.BytesIO()
@@ -51,7 +40,6 @@ class UploadAnalysisQueueTests(TestCase):
         self.assertEqual(response.status_code, 202)
         result = response.json()
         upload = UploadImage.objects.get(id=result['upload_id'])
-        self.assertEqual(upload.uploaded_by, self.user)
         self.assertEqual(upload.status, 'pending')
         self.assertEqual(result['status'], 'pending')
         self.assertEqual(
@@ -68,7 +56,6 @@ class UploadAnalysisQueueTests(TestCase):
             mime_type='image/png',
             width=32,
             height=32,
-            uploaded_by=self.user,
             status='completed'
         )
 
@@ -112,7 +99,7 @@ class UploadAnalysisQueueTests(TestCase):
         self.assertIn('Roadside', out['scene_type'])
         self.assertTrue(len(out['detailed_caption']) > 20)
 
-    def test_all_views_exports_and_feedback_work(self):
+    def test_all_views_exports_and_feedback_work_without_login(self):
         upload = UploadImage.objects.create(
             image=self._image_file(),
             original_name='report & <test>.png',
@@ -120,7 +107,6 @@ class UploadAnalysisQueueTests(TestCase):
             mime_type='image/png',
             width=640,
             height=480,
-            uploaded_by=self.user,
             status='completed',
         )
         failed_upload = UploadImage.objects.create(
@@ -130,7 +116,6 @@ class UploadAnalysisQueueTests(TestCase):
             mime_type='image/png',
             width=64,
             height=64,
-            uploaded_by=self.user,
             status='failed',
             error_message='boom',
         )
@@ -163,15 +148,28 @@ class UploadAnalysisQueueTests(TestCase):
             bbox_x=10, bbox_y=20, bbox_w=120, bbox_h=240, quantity=1,
         )
 
+        # Every page works directly without login
         for url in [
             reverse('captioning:dashboard'),
             reverse('captioning:upload'),
+            reverse('captioning:history'),
             reverse('captioning:result', kwargs={'id': upload.id}),
             reverse('captioning:references', kwargs={'id': upload.id}),
-            reverse('accounts:profile'),
         ]:
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 200, url)
+
+        # No Sign Up / Log In UI links appear
+        dash_html = self.client.get(reverse('captioning:dashboard')).content.decode()
+        self.assertNotIn('Sign Up Free', dash_html)
+        self.assertNotIn('Log In', dash_html)
+        self.assertIn('Upload Image', dash_html)
+
+        # Old account URLs redirect cleanly to dashboard
+        for acc_url in ['/accounts/login/', '/accounts/signup/', '/accounts/profile/']:
+            r = self.client.get(acc_url)
+            self.assertEqual(r.status_code, 302)
+            self.assertEqual(r['Location'], '/')
 
         res_html = self.client.get(reverse('captioning:result', kwargs={'id': upload.id})).content.decode()
         self.assertIn('79%', res_html)
@@ -213,95 +211,6 @@ class UploadAnalysisQueueTests(TestCase):
         self.assertEqual(re_resp.status_code, 202)
         submit.assert_called_once()
 
-    def test_cross_user_privacy_and_auth_flows(self):
-        alice_upload = UploadImage.objects.create(
-            image=self._image_file(),
-            original_name='alice_secret.png',
-            file_size=500,
-            mime_type='image/png',
-            width=64,
-            height=64,
-            uploaded_by=self.user,
-            status='completed',
-        )
-        AnalysisResult.objects.create(
-            upload=alice_upload,
-            caption='Private photo of Alice',
-            scene_summary='Private.',
-            clarity_score=0.8,
-            clarity_label='high',
-            reliability_note='Good',
-            confidence_score=0.85,
-            processing_time=1.0,
-        )
-
-        # Bob must NOT see Alice's upload anywhere
-        self.client.force_login(self.other_user)
-        bob_hist = self.client.get(reverse('captioning:history'))
-        self.assertNotContains(bob_hist, 'alice_secret.png')
-        bob_dash = self.client.get(reverse('captioning:dashboard'))
-        self.assertNotContains(bob_dash, 'alice_secret.png')
-        self.assertEqual(self.client.get(reverse('captioning:result', kwargs={'id': alice_upload.id})).status_code, 404)
-        self.assertEqual(self.client.get(reverse('captioning:export_json', kwargs={'id': alice_upload.id})).status_code, 404)
-        self.assertEqual(self.client.get(reverse('captioning:export_pdf', kwargs={'id': alice_upload.id})).status_code, 404)
-        self.assertEqual(self.client.get(reverse('captioning:analysis_status', kwargs={'id': alice_upload.id})).status_code, 404)
-        self.assertEqual(self.client.post(reverse('captioning:delete_upload', kwargs={'id': alice_upload.id})).status_code, 404)
-
-        # Logged-out visitor sees zero private images and is redirected to login
-        self.client.post(reverse('accounts:logout'))
-        guest_dash = self.client.get(reverse('captioning:dashboard'))
-        self.assertEqual(guest_dash.status_code, 200)
-        self.assertNotContains(guest_dash, 'alice_secret.png')
-        self.assertContains(guest_dash, 'Sign Up')
-        self.assertEqual(self.client.get(reverse('captioning:history')).status_code, 302)
-        self.assertEqual(self.client.get(reverse('captioning:upload')).status_code, 302)
-        self.assertEqual(
-            self.client.post(reverse('captioning:ajax_upload'), {'image': self._image_file()}).status_code,
-            401,
-        )
-
-        # Login with EMAIL works
-        login_resp = self.client.post(
-            reverse('accounts:login'),
-            {'identifier': 'alice@example.com', 'password': 'StrongPassword123!'},
-        )
-        self.assertEqual(login_resp.status_code, 302)
-        self.assertContains(self.client.get(reverse('captioning:history')), 'alice_secret.png')
-
-        # Sign Up works and creates a fresh isolated account
-        self.client.post(reverse('accounts:logout'))
-        signup_resp = self.client.post(
-            reverse('accounts:signup'),
-            {
-                'username': 'charlie',
-                'email': 'charlie@example.com',
-                'password1': 'CharliePass987!',
-                'password2': 'CharliePass987!',
-            },
-        )
-        self.assertEqual(signup_resp.status_code, 302)
-        self.assertTrue(User.objects.filter(username='charlie').exists())
-        self.assertNotContains(self.client.get(reverse('captioning:history')), 'alice_secret.png')
-
-        # Profile avatar upload & update works cleanly
-        avatar_resp = self.client.post(
-            reverse('accounts:profile'),
-            {
-                'email': 'charlie@example.com',
-                'bio': 'Testing avatar upload',
-                'avatar': self._image_file(),
-            },
-            follow=True,
-        )
-        self.assertEqual(avatar_resp.status_code, 200)
-        charlie = User.objects.get(username='charlie')
-        self.assertTrue(bool(charlie.avatar))
-        self.assertEqual(charlie.bio, 'Testing avatar upload')
-        profile_html = avatar_resp.content.decode()
-        self.assertNotIn('Currently:', profile_html)
-        self.assertNotIn('avatar-clear_id', profile_html)
-        self.assertNotIn('Change:', profile_html)
-
     def test_inference_service_lazy_init(self):
         from .services.inference_service import InferenceService
         svc = InferenceService()
@@ -320,7 +229,6 @@ class UploadAnalysisQueueTests(TestCase):
             mime_type='image/png',
             width=32,
             height=32,
-            uploaded_by=self.user,
             status='pending',
         )
         fake_gemini = {
@@ -368,6 +276,7 @@ class UploadAnalysisQueueTests(TestCase):
         health_resp = self.client.get(reverse('captioning:health_check'))
         self.assertEqual(health_resp.status_code, 200)
         self.assertEqual(health_resp.json()['status'], 'ok')
+        self.assertIn('database', health_resp.json())
         self.assertIn('engine', health_resp.json())
 
         dash_html = self.client.get(reverse('captioning:dashboard')).content.decode()
