@@ -545,7 +545,10 @@ def offline_view(request):
 @require_http_methods(["GET"])
 def health_check(request):
     """Lightweight health check endpoint for cloud hosting (Render/Railway/Docker)."""
+    db_engine = settings.DATABASES['default'].get('ENGINE', '')
+    db_type = 'postgresql' if 'postgres' in db_engine else 'sqlite'
     return JsonResponse({
         'status': 'ok',
+        'database': db_type,
         'engine': _get_engine_status(),
     })
